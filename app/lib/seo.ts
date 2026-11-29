@@ -1,20 +1,21 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://pakfrichicks.com").replace(/\/+$/, "");
 
-export const SITE_NAME = "Pak Fri Chicks";
-export const SITE_TITLE = "Pak Fri Chicks | Fried Chicken, Burgers & Fast Food in Lahore";
+export const SITE_NAME = "Heera Chargha";
+export const SITE_TITLE = "Heera Chargha | Traditional BBQ, Chargha & Pakistani Food in Lahore";
 export const SITE_DESCRIPTION =
-  "Order crispy fried chicken, zinger burgers, pizzas, fries, wraps, drinks, and value deals from Pak Fri Chicks in Lahore.";
+  "Order authentic chargha, sajji, BBQ, karahi, rice, and Pakistani food from Heera Chargha in Lahore.";
 export const SITE_KEYWORDS = [
-  "Pak Fri Chicks",
-  "PFC",
+  "Heera Chargha",
+  "chargha Lahore",
+  "sajji Lahore",
+  "BBQ Lahore",
   "fried chicken Lahore",
-  "zinger burger Lahore",
-  "fast food Lahore",
+  "Pakistani food Lahore",
   "online food delivery Lahore",
-  "chicken deals Lahore"
+  "chargha delivery Lahore"
 ];
 
-export const DEFAULT_OG_IMAGE = "/pfc-fast-food-pizza-hero.png";
+export const DEFAULT_OG_IMAGE = "/heera-chargha-hero.png";
 
 export function absoluteUrl(path = "/") {
   if (/^https?:\/\//i.test(path)) return path;

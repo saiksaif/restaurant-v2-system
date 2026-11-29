@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { CartToast, OrderLinkWithCount } from "./CartStatus";
 import { OrderAvailabilityProvider, useOrderAvailability } from "./OrderAvailability";
-import { productImageUrl } from "../lib/api";
 
 const links = [
   ["/", "Home"],
@@ -21,8 +20,8 @@ export function SiteHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuClosing, setMobileMenuClosing] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
-  const logoUrl = productImageUrl(config?.logoUrl || "/logo.png");
-  const restaurantName = config?.restaurantName || "Pak Fri Chicks";
+  const logoUrl = "/logo.jpeg";
+  const restaurantName = "Heera Chargha";
 
   const openMobileMenu = useCallback(() => {
     if (closeTimerRef.current) {
@@ -77,8 +76,8 @@ export function SiteHeader() {
       <header className="sticky top-0 z-40 border-b border-red-900/10 bg-white/95 shadow-[0_14px_35px_rgba(28,25,23,0.08)] backdrop-blur">
         <div className="bg-red-800 text-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-[0.7rem] font-black uppercase tracking-[0.2em] text-white/90 sm:px-6">
-            <span>A name of healthy tasty foods</span>
-            <span className="hidden text-white/75 md:inline">Fresh chicken - burgers - fries - deals</span>
+            <span>Traditional taste, made fresh</span>
+            <span className="hidden text-white/75 md:inline">Chargha - sajji - BBQ - karahi</span>
           </div>
         </div>
 
@@ -90,7 +89,7 @@ export function SiteHeader() {
               </span>
               <span className="grid min-w-0 leading-none">
                 <span className="truncate text-base font-black uppercase text-stone-950 sm:text-xl">{restaurantName}</span>
-                <span className="hidden text-xs font-black uppercase tracking-[0.18em] text-red-800 sm:block">Restaurant</span>
+                <span className="hidden text-xs font-black uppercase tracking-[0.18em] text-red-800 sm:block">Authentic Pakistani cuisine</span>
               </span>
             </Link>
 
@@ -143,7 +142,7 @@ export function SiteHeader() {
                 </span>
                 <span className="grid min-w-0 leading-none">
                   <span className="truncate text-sm font-black uppercase text-stone-950">{restaurantName}</span>
-                  <span className="text-[0.65rem] font-black uppercase tracking-[0.18em] text-red-800">Navigation</span>
+                  <span className="text-[0.65rem] font-black uppercase tracking-[0.18em] text-red-800">Heera Chargha</span>
                 </span>
               </Link>
               <button
@@ -171,7 +170,7 @@ export function SiteHeader() {
             </nav>
 
             <div className="mt-auto border-t border-red-900/10 bg-white/75 px-5 py-4 text-xs font-black uppercase tracking-[0.18em] text-red-800">
-              Fresh chicken - burgers - fries - deals
+              Chargha - sajji - BBQ - karahi
             </div>
           </div>
         </div>
@@ -205,17 +204,17 @@ export function MobileBottomNav() {
 
 export function SiteFooter() {
   const { config } = useOrderAvailability();
-  const logoUrl = productImageUrl(config?.logoUrl || "/logo.png");
-  const restaurantName = config?.restaurantName || "Pak Fri Chicks";
+  const logoUrl = "/logo.jpeg";
+  const restaurantName = "Heera Chargha";
   const timing = config?.onlineOrdering ? `${config.onlineOrdering.startLabel} - ${config.onlineOrdering.endLabel}` : "12:00 PM - 5:00 AM";
   return (
     <footer className="footer-section overflow-hidden bg-stone-950 text-stone-200">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_.9fr] lg:items-end">
         <div className="animate-rise">
           <img alt={`${restaurantName} logo`} className="h-16 w-auto" src={logoUrl} />
-          <p className="mt-5 text-sm font-black uppercase tracking-[0.24em] text-amber-300">A name of healthy tasty foods</p>
+          <p className="mt-5 text-sm font-black uppercase tracking-[0.24em] text-amber-300">Traditional taste, made fresh</p>
           <h2 className="mt-6 max-w-2xl text-2xl font-black leading-tight text-white sm:text-4xl">
-            Crispy chicken, loaded burgers, hot fries, and orders you can track.
+            Authentic chargha, sajji, BBQ, karahi, and Pakistani favorites delivered to your door.
           </h2>
           <div className="mt-7 flex flex-wrap gap-3 text-sm font-bold">
             <Link className="button-lift rounded-full bg-red-700 px-5 py-3 text-white hover:bg-red-800" href="/order">

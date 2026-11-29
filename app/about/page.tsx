@@ -3,7 +3,7 @@ import { PageShell } from "../components/SiteChrome";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "Learn about Pak Fri Chicks, a Lahore fast-food restaurant serving crispy chicken, burgers, sides, drinks, and quick local delivery.",
+  description: "Learn about Heera Chargha, a Lahore restaurant serving traditional chargha, BBQ, sajji, karahi, and quick local delivery.",
   alternates: { canonical: "/about" },
 };
 
@@ -23,7 +23,7 @@ export default function AboutPage() {
             ))}
           </div>
         </section>
-        <img alt="Restaurant interior and food" className="h-full min-h-80 rounded-md object-cover" src="/bg.webp" />
+        <img alt="Heera Chargha chargha, sajji, karahi, BBQ, naan, and traditional Pakistani food" className="h-full min-h-80 rounded-md object-cover" src="/heera-chargha-feast.png" />
       </main>
     </PageShell>
   );

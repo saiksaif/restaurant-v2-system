@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Track Order",
-  description: "Track your Pak Fri Chicks delivery order using your order code and phone number.",
+  description: "Track your Heera Chargha delivery order using your order code and phone number.",
   alternates: { canonical: "/track" },
   robots: {
     index: false,

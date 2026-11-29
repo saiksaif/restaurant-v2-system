@@ -3,8 +3,8 @@ import Link from "next/link";
 import { AddToCartButton } from "./components/AddToCartButton";
 import { DealDetailsDialog } from "./components/DealDetailsDialog";
 import { OptimizedImage } from "./components/OptimizedImage";
-import { PageShell } from "./components/SiteChrome";
 import { BranchSelector } from "./components/BranchSelector";
+import { PageShell } from "./components/SiteChrome";
 import { dealImageUrl, getHomeData, money, productImageUrl } from "./lib/api";
 import { DEFAULT_OG_IMAGE, SITE_DESCRIPTION, SITE_TITLE } from "./lib/seo";
 
@@ -12,203 +12,53 @@ export const metadata: Metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: {
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-    url: "/",
-    images: [DEFAULT_OG_IMAGE],
-  },
+  openGraph: { title: SITE_TITLE, description: SITE_DESCRIPTION, url: "/", images: [DEFAULT_OG_IMAGE] },
 };
 
-const specialOffers = [
-  ["Free delivery", "On orders above PKR 2,500 within our local delivery zone."],
-  ["Student combo", "Show student ID at pickup and get a rotating weekday combo discount."],
-  ["Late crunch", "Evening combo pricing on selected chicken burgers after 8 PM."],
+const steps = [
+  ["01", "Select location", "Choose the branch and delivery area closest to you."],
+  ["02", "Choose your feast", "Pick from chargha, sajji, BBQ, karahi, rice, and family meals."],
+  ["03", "Place your order", "Review your cart, choose delivery or pickup, and confirm."],
+  ["04", "Enjoy the meal", "Track your order while we prepare your food fresh."],
 ];
 
 function sectionDelay(index: number) {
-  return { animationDelay: `${index * 90}ms` };
+  return { animationDelay: `${index * 80}ms` };
 }
 
 export default async function Home() {
   const { popularItems, deals: visibleDeals, categories } = await getHomeData();
   const heroItem = popularItems[0];
+  const featuredItems = popularItems.slice(0, 4);
+  const menuItems = popularItems.slice(0, 8);
 
   return (
     <PageShell>
-      <main className="overflow-hidden bg-[#fbfaf7]">
-        <div className="px-4 pt-8 sm:px-6"><BranchSelector /></div>
-        <section className="home-hero relative min-h-[86vh] overflow-hidden bg-stone-950 text-white">
-          <OptimizedImage alt="PFC crispy chicken, pizza, burger, fries, and drinks" className="object-cover" src="/pfc-fast-food-pizza-hero.png" fill priority sizes="100vw" />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(12,10,9,.94),rgba(28,25,23,.72),rgba(68,64,60,.16))]" />
-          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#fbfaf7] to-transparent" />
-          <div className="relative mx-auto grid min-h-[86vh] max-w-7xl items-center gap-10 px-4 pb-24 pt-16 sm:px-6 lg:grid-cols-[1.05fr_.75fr]">
-            <div className="animate-rise max-w-3xl">
-              <p className="text-sm font-bold uppercase tracking-[0.28em] text-amber-300">PFC - Pak Fri Chicks</p>
-              <h1 className="mt-5 max-w-4xl text-4xl font-black leading-[1.02] text-white sm:text-6xl lg:text-7xl">
-                A name of healthy tasty foods.
-              </h1>
-              <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-100">
-                Crispy fried chicken, zinger burgers, fries, wraps, drinks, and value meals prepared fresh for fast local delivery.
-              </p>
-              <div className="mt-9 flex flex-wrap gap-3">
-                <Link className="button-lift rounded-full bg-red-700 px-6 py-3 text-sm font-bold text-white shadow-xl shadow-red-950/30 hover:bg-red-800" href="/order">
-                  View cart
-                </Link>
-                <Link className="button-lift rounded-full border border-white/50 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur hover:bg-white/20" href="/menu">
-                  Explore menu
-                </Link>
-              </div>
-            </div>
+      <main className="home-page overflow-hidden">
+        <div className="home-order-strip"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"><div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em]"><span className="home-live-dot" /> Open today · delivery and pickup</div><div className="flex items-center gap-2 text-xs font-bold"><span className="hidden text-white/70 sm:inline">Craving something authentic?</span><Link className="home-strip-link" href="/order">Place an order</Link></div></div></div>
 
-            {heroItem ? <div className="animate-float-panel hidden rounded-md border border-white/15 bg-white/12 p-5 shadow-2xl shadow-stone-950/40 backdrop-blur md:block">
-              <div className="overflow-hidden rounded-md bg-stone-950/40">
-                <OptimizedImage alt={heroItem.name} className="aspect-[4/3] w-full object-cover" src={productImageUrl(heroItem.online_image_url)} width={720} height={540} priority sizes="(min-width: 768px) 36rem, 100vw" />
-              </div>
-              <div className="mt-5 flex items-end justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Today&apos;s pick</p>
-                  <h2 className="mt-2 text-xl font-black">{heroItem.name}</h2>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-stone-200">From</p>
-                  <p className="text-xl font-black">{money(heroItem.discounted_sale_price || heroItem.sale_price)}</p>
-                </div>
-              </div>
-            </div> : null}
+        <section className="home-hero relative overflow-hidden">
+          <OptimizedImage alt="Heera Chargha chargha, sajji rice, BBQ, naan, and seekh kebab" className="object-cover" src="/heera-chargha-hero.png" fill priority sizes="100vw" />
+          <div className="home-hero-shade absolute inset-0" />
+          <div className="relative mx-auto grid min-h-[700px] max-w-7xl items-end gap-10 px-4 pb-14 pt-20 sm:px-6 lg:grid-cols-[1fr_390px] lg:items-center lg:pb-20">
+            <div className="animate-rise max-w-2xl text-white"><p className="home-eyebrow">Authentic taste from Lahore</p><h1 className="mt-5 text-5xl font-black leading-[0.95] tracking-[-0.06em] sm:text-7xl">The feast begins here.</h1><p className="mt-6 max-w-xl text-base leading-7 text-white/80 sm:text-lg">Slow-roasted chargha, fragrant sajji rice, smoky BBQ, and family favorites prepared fresh for your table.</p><div className="mt-8 flex flex-wrap gap-3"><Link className="home-primary-button" href="/menu">Explore the menu</Link><Link className="home-secondary-button" href="/order">Start an order</Link></div><div className="mt-8 flex flex-wrap gap-5 text-xs font-bold uppercase tracking-[0.16em] text-white/65"><span>Freshly prepared</span><span>•</span><span>Local delivery</span><span>•</span><span>Easy tracking</span></div></div>
+            <div className="home-hero-card animate-float-panel hidden md:block"><div className="flex items-center justify-between gap-3"><span className="home-card-kicker">Today&apos;s pick</span><span className="home-card-status">Fresh</span></div><div className="mt-4 overflow-hidden rounded-2xl"><OptimizedImage alt={heroItem?.name || "Heera Chargha signature platter"} className="aspect-[4/3] w-full object-cover" src={heroItem ? productImageUrl(heroItem.online_image_url) : "/heera-chargha-feast.png"} width={720} height={540} priority sizes="390px" /></div><div className="mt-4 flex items-end justify-between gap-4 text-white"><div><p className="text-xs text-white/60">From the kitchen</p><h2 className="mt-1 text-xl font-black">{heroItem?.name || "Heera Chargha feast"}</h2></div>{heroItem ? <span className="text-lg font-black">{money(heroItem.discounted_sale_price || heroItem.sale_price)}</span> : null}</div></div>
           </div>
         </section>
 
-        <section className="section-band mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <div className="section-heading animate-rise">
-            <p>Deals</p>
-            <h2>Crispy combos for lunch breaks, night cravings, and table sharing.</h2>
-          </div>
-          <div className="mt-9 grid gap-4 md:grid-cols-3">
-            {visibleDeals.map((deal, index) => (
-              <article className="animate-card overflow-hidden rounded-md border border-stone-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl" key={deal.id} style={sectionDelay(index)}>
-                <OptimizedImage alt={deal.name} className="aspect-[4/3] w-full object-cover" src={dealImageUrl(deal.image)} width={720} height={540} sizes="(min-width: 768px) 33vw, 100vw" />
-                <div className="p-6">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black uppercase text-amber-800">
-                      {deal.discountPercent ? `Save ${deal.discountPercent}%` : deal.isFeatured ? "Featured" : "Deal"}
-                    </span>
-                    <span className="text-sm font-black text-stone-950">{money(deal.salePrice)}</span>
-                  </div>
-                  <h3 className="mt-6 text-xl font-black text-stone-950">{deal.name}</h3>
-                  <p className="mt-3 line-clamp-2 text-sm leading-6 text-stone-600">{deal.description || deal.products.map((product) => `${product.quantity}x ${product.name}`).join(", ")}</p>
-                  <div className="mt-6 flex items-center gap-3">
-                    <AddToCartButton item={deal} type="deal" className="rounded-full bg-red-700 px-4 py-2 text-sm font-black text-white hover:bg-red-800">
-                      Add deal
-                    </AddToCartButton>
-                    <DealDetailsDialog deal={deal} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          {!visibleDeals.length ? <div className="mt-9 rounded-md border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">Deals will appear here when they are enabled from the admin panel.</div> : null}
-        </section>
+        <section className="home-branch-wrap px-4 sm:px-6"><BranchSelector /></section>
 
-        <section className="bg-stone-950 py-16 text-white">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="section-heading section-heading-dark animate-rise">
-              <p>Popular Items</p>
-              <h2>Most-wanted fast food from the online menu.</h2>
-            </div>
-            {popularItems.length ? <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {popularItems.map((item, index) => (
-                <article className="animate-card group overflow-hidden rounded-md bg-white text-stone-950 shadow-xl shadow-black/20" key={item.id} style={sectionDelay(index)}>
-                  <div className="aspect-[4/3] overflow-hidden bg-stone-200">
-                    <OptimizedImage alt={item.name} className="h-full w-full object-cover transition duration-700 group-hover:scale-110" src={productImageUrl(item.online_image_url)} width={720} height={540} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
-                  </div>
-                  <div className="p-5">
-                    <p className="text-xs font-black uppercase text-red-700">{item.sub_category_name || item.category_name || "House menu"}</p>
-                    <h3 className="mt-2 text-xl font-black">{item.name}</h3>
-                    <p className="mt-3 min-h-16 text-sm leading-6 text-stone-600">{item.online_description || "Freshly prepared and packed for delivery."}</p>
-                    <div className="mt-5 flex items-center justify-between gap-3">
-                      <span className="text-lg font-black">{money(item.discounted_sale_price || item.sale_price)}</span>
-                      <AddToCartButton item={item} type="product" className="button-lift rounded-full bg-stone-950 px-4 py-2 text-sm font-bold text-white hover:bg-red-800">
-                        Add
-                      </AddToCartButton>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div> : <div className="mt-9 rounded-md border border-dashed border-white/20 bg-white/10 p-8 text-center text-sm text-stone-200">Online menu items will appear here after products are enabled from the POS catalog.</div>}
-          </div>
-        </section>
+        <section className="home-section mx-auto max-w-7xl px-4 sm:px-6"><div className="home-section-heading"><div><p className="home-eyebrow-dark">Featured from the tandoor</p><h2>Made for sharing.</h2></div><Link className="home-text-link" href="/menu">View all menu</Link></div><div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{featuredItems.map((item, index) => <article className="home-food-card animate-card" key={item.id} style={sectionDelay(index)}><div className="home-food-image"><OptimizedImage alt={item.name} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" src={productImageUrl(item.online_image_url)} width={720} height={540} sizes="(min-width: 1024px) 25vw, 100vw" /></div><div className="p-5"><p className="home-card-kicker">{item.category_name || "Chef selection"}</p><h3 className="mt-2 text-xl font-black text-stone-950">{item.name}</h3><div className="mt-5 flex items-center justify-between gap-3"><span className="font-black text-stone-950">{money(item.discounted_sale_price || item.sale_price)}</span><AddToCartButton item={item} type="product" className="home-small-button">Add</AddToCartButton></div></div></article>)}</div></section>
 
-        <section className="section-band mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <div className="section-heading animate-rise">
-            <p>Categories</p>
-            <h2>Move straight to your chicken, burgers, fries, and deals.</h2>
-          </div>
-          {categories.length ? <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((category, index) => (
-              <Link
-                className="animate-card group flex min-h-36 items-end justify-between rounded-md border border-stone-200 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-red-200 hover:shadow-xl"
-                href="/menu"
-                key={category}
-                style={sectionDelay(index)}
-              >
-                <span>
-                  <span className="text-xs font-black uppercase tracking-[0.2em] text-stone-400">Browse</span>
-                  <span className="mt-2 block text-xl font-black text-stone-950">{category}</span>
-                </span>
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-xl font-black text-red-700 transition group-hover:bg-red-700 group-hover:text-white">+</span>
-              </Link>
-            ))}
-          </div> : <div className="mt-9 rounded-md border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">Categories will appear here when online menu items are available.</div>}
-        </section>
+        <section className="home-how-section"><div className="mx-auto max-w-7xl px-4 sm:px-6"><div className="home-section-heading home-section-heading-light"><div><p className="home-eyebrow">A better way to order</p><h2>From our kitchen to your table.</h2></div><Link className="home-secondary-button" href="/track">Track an order</Link></div><div className="mt-10 grid gap-4 md:grid-cols-4">{steps.map(([number, title, body]) => <article className="home-step" key={number}><span className="home-step-number">{number}</span><h3>{title}</h3><p>{body}</p></article>)}</div></div></section>
 
-        {/* <section className="relative overflow-hidden bg-[#f0eee8] py-16">
-          <div className="absolute inset-y-0 right-0 hidden w-1/2 bg-[url('/pfc-fast-food-pizza-hero.png')] bg-cover bg-center opacity-25 lg:block" />
-          <div className="relative mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[.8fr_1fr] lg:items-center">
-            <div className="section-heading animate-rise">
-              <p>Special Offers</p>
-              <h2>Extra reasons to make tonight a PFC night.</h2>
-            </div>
-            <div className="grid gap-4">
-              {specialOffers.map(([title, description], index) => (
-                <article className="animate-card rounded-md border border-white/80 bg-white/86 p-5 shadow-sm backdrop-blur transition duration-300 hover:-translate-x-1 hover:shadow-lg" key={title} style={sectionDelay(index)}>
-                  <h3 className="text-xl font-black text-stone-950">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-stone-600">{description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section> */}
+        <section className="home-section mx-auto max-w-7xl px-4 sm:px-6"><div className="home-section-heading"><div><p className="home-eyebrow-dark">Popular items</p><h2>The table&apos;s favorites.</h2></div><Link className="home-text-link" href="/menu">Browse menu</Link></div><div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{menuItems.map((item, index) => <article className="home-popular-card animate-card" key={item.id} style={sectionDelay(index)}><div className="h-48 overflow-hidden"><OptimizedImage alt={item.name} className="h-full w-full object-cover transition duration-700 hover:scale-105" src={productImageUrl(item.online_image_url)} width={720} height={540} sizes="(min-width: 1024px) 25vw, 100vw" /></div><div className="p-5"><p className="text-xs font-black uppercase tracking-[0.16em] text-stone-400">{item.sub_category_name || item.category_name || "House menu"}</p><h3 className="mt-2 text-lg font-black text-stone-950">{item.name}</h3><div className="mt-4 flex items-center justify-between gap-3"><span className="font-black text-stone-950">{money(item.discounted_sale_price || item.sale_price)}</span><AddToCartButton item={item} type="product" className="home-small-button">Add</AddToCartButton></div></div></article>)}</div>{!menuItems.length ? <div className="home-empty-state">Online menu items will appear here when products are enabled from the POS catalog.</div> : null}</section>
 
-        <section className="section-band mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <div className="grid gap-8 lg:grid-cols-[0.75fr_1fr] lg:items-center">
-            <div className="section-heading animate-rise">
-              <p>Location</p>
-              <h2>Find PFC near you.</h2>
-              <div className="mt-6 grid gap-3 text-sm leading-6 text-stone-600">
-                <p>
-                  Visit Pak Fri Chicks for crispy chicken, burgers, fries, and fresh fast-food deals.
-                </p>
-                <p className="font-black uppercase tracking-[0.18em] text-red-700">Pak Fri Chicks</p>
-              </div>
-              <Link className="button-lift mt-7 inline-flex rounded-full bg-red-700 px-6 py-3 text-sm font-black text-white shadow-[4px_4px_0_#1c1917] hover:bg-red-800" href="/order">
-                View cart
-              </Link>
-            </div>
+        <section className="home-category-section mx-auto max-w-7xl px-4 sm:px-6"><div className="home-section-heading"><div><p className="home-eyebrow-dark">Find your craving</p><h2>Shop by category.</h2></div><Link className="home-text-link" href="/menu">See full menu</Link></div><div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{categories.slice(0, 6).map((category, index) => <Link className="home-category-card" href="/menu" key={category} style={sectionDelay(index)}><span className="home-category-number">0{index + 1}</span><span>{category}</span><span className="home-category-plus">+</span></Link>)}</div></section>
 
-            <div className="animate-card overflow-hidden rounded-md border-4 border-stone-950 bg-stone-950 shadow-[10px_10px_0_#f7c928]">
-              <iframe
-                allowFullScreen
-                className="h-[360px] w-full sm:h-[450px]"
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d217588.25813808898!2d74.01187889453122!3d31.556649300000025!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x391905c9325e55dd%3A0x361ad3f0e6f15df7!2sPak%20Fri%20Chicks!5e0!3m2!1sen!2s!4v1783420494059!5m2!1sen!2s"
-                style={{ border: 0 }}
-                title="Pak Fri Chicks location on Google Maps"
-              />
-            </div>
-          </div>
-        </section>
+        {visibleDeals.length ? <section className="home-promos mx-auto max-w-7xl px-4 sm:px-6"><div className="home-section-heading"><div><p className="home-eyebrow-dark">Gather around</p><h2>Good food, better deals.</h2></div><Link className="home-text-link" href="/deals">See all deals</Link></div><div className="mt-8 grid gap-5 lg:grid-cols-3">{visibleDeals.slice(0, 3).map((deal, index) => <article className="home-promo-card" key={deal.id} style={sectionDelay(index)}><OptimizedImage alt={deal.name} className="h-full w-full object-cover" src={dealImageUrl(deal.image)} width={900} height={600} sizes="(min-width: 1024px) 33vw, 100vw" /><div className="home-promo-overlay"><span>{deal.isFeatured ? "Featured" : "Heera Chargha deal"}</span><h3>{deal.name}</h3><p>{deal.description || "A generous meal made for sharing."}</p><div className="mt-4 flex items-center gap-3"><AddToCartButton item={deal} type="deal" className="home-primary-button">Add deal</AddToCartButton><DealDetailsDialog deal={deal} /></div></div></article>)}</div></section> : null}
+
+        <section className="home-final-cta"><div className="mx-auto max-w-4xl px-4 text-center sm:px-6"><p className="home-eyebrow">Ready when you are</p><h2>Bring the Heera Chargha table home.</h2><p>Order your favorites for delivery or pickup and enjoy a proper Pakistani feast tonight.</p><Link className="home-primary-button mt-8 inline-flex" href="/order">Proceed to order</Link></div></section>
       </main>
     </PageShell>
   );

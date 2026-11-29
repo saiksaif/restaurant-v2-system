@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Order Online",
-  description: "Review your cart and place a Pak Fri Chicks delivery or pickup order online.",
+  description: "Review your cart and place a Heera Chargha delivery or pickup order online.",
   alternates: { canonical: "/order" },
 };
 

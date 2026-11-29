@@ -73,7 +73,7 @@ export function DealDetailsDialog({ deal, className }: DealDetailsDialogProps) {
                     {deal.name}
                   </h3>
                   <p className="mt-3 max-w-lg text-sm leading-7 text-stone-100" id={descriptionId}>
-                    {deal.description || "Freshly prepared combo from PFC with bold flavor and crowd-friendly portions."}
+                    {deal.description || "Freshly prepared meal from Heera Chargha with bold flavor and crowd-friendly portions."}
                   </p>
                 </div>
               </div>

@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: DealPageParams): Promise<Meta
     };
   }
 
-  const description = deal.description || `Order the ${deal.name} deal from Pak Fri Chicks.`;
+  const description = deal.description || `Order the ${deal.name} deal from Heera Chargha.`;
   const image = dealImageUrl(deal.image);
 
   return {
@@ -24,14 +24,14 @@ export async function generateMetadata({ params }: DealPageParams): Promise<Meta
     description,
     alternates: { canonical: `/deals/${deal.slug}` },
     openGraph: {
-      title: `${deal.name} | Pak Fri Chicks`,
+      title: `${deal.name} | Heera Chargha`,
       description,
       url: `/deals/${deal.slug}`,
       images: [{ url: image, alt: deal.name }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${deal.name} | Pak Fri Chicks`,
+      title: `${deal.name} | Heera Chargha`,
       description,
       images: [image],
     },
@@ -49,7 +49,7 @@ export default async function DealDetailsPage({ params }: DealPageParams) {
           <p className="text-sm font-semibold uppercase text-red-700">Deal</p>
           <h1 className="mt-2 text-4xl font-black">{deal.name}</h1>
           <div className="mt-2 text-sm font-semibold uppercase text-stone-500">#{deal.serialNumber}</div>
-          <p className="mt-4 leading-7 text-stone-600">{deal.description || "Freshly prepared combo from PFC."}</p>
+          <p className="mt-4 leading-7 text-stone-600">{deal.description || "Freshly prepared meal from Heera Chargha."}</p>
           <div className="mt-6 rounded-md bg-stone-50 p-4">
             <h2 className="font-black">This Deal Includes:</h2>
             <ul className="mt-3 grid gap-2 text-stone-700">

@@ -155,6 +155,231 @@ header {
   border-radius: 2rem 2rem 0 0;
 }
 
+.home-order-strip {
+  background: var(--brand-orange-dark);
+  color: white;
+}
+
+.home-live-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #9be15d;
+  box-shadow: 0 0 0 4px rgb(155 225 93 / 0.16);
+}
+
+.home-strip-link,
+.home-text-link {
+  color: var(--brand-orange-dark);
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.home-strip-link {
+  color: white;
+  text-decoration-color: rgb(255 255 255 / 0.45);
+}
+
+.home-hero {
+  min-height: 700px !important;
+  border-radius: 0;
+}
+
+.home-hero-shade {
+  background: linear-gradient(90deg, rgb(22 10 5 / 0.95) 0%, rgb(35 16 7 / 0.72) 43%, rgb(35 16 7 / 0.08) 100%);
+}
+
+.home-eyebrow,
+.home-eyebrow-dark {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.home-eyebrow {
+  color: #ffd166;
+}
+
+.home-eyebrow-dark {
+  color: var(--brand-orange-dark);
+}
+
+.home-primary-button,
+.home-secondary-button,
+.home-small-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 900;
+  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.home-primary-button {
+  background: var(--brand-orange);
+  color: white;
+  padding: 0.85rem 1.25rem;
+  box-shadow: 0 10px 22px rgb(189 60 0 / 0.22);
+}
+
+.home-primary-button:hover {
+  background: var(--brand-orange-dark);
+  transform: translateY(-2px);
+}
+
+.home-secondary-button {
+  border: 1px solid rgb(255 255 255 / 0.42);
+  background: rgb(255 255 255 / 0.1);
+  color: white;
+  padding: 0.85rem 1.25rem;
+  backdrop-filter: blur(8px);
+}
+
+.home-secondary-button:hover {
+  background: white;
+  color: var(--brand-ink);
+  transform: translateY(-2px);
+}
+
+.home-small-button {
+  background: var(--brand-orange);
+  color: white;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+.home-small-button:hover {
+  background: var(--brand-orange-dark);
+}
+
+.home-hero-card {
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 1.5rem;
+  background: rgb(44 22 9 / 0.66);
+  padding: 1.1rem;
+  box-shadow: 0 26px 70px rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(14px);
+}
+
+.home-card-kicker,
+.home-card-status {
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.home-card-kicker { color: var(--brand-orange-dark); }
+.home-hero-card .home-card-kicker { color: #ffd166; }
+.home-card-status { color: #a7e36d; }
+
+.home-branch-wrap {
+  position: relative;
+  z-index: 2;
+  margin-top: -2.8rem;
+}
+
+.home-branch-wrap > section {
+  border: 0;
+  border-radius: 1.5rem;
+  box-shadow: 0 18px 42px rgb(73 34 12 / 0.12) !important;
+}
+
+.home-section {
+  padding-bottom: 5.5rem;
+  padding-top: 5.5rem;
+}
+
+.home-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.home-section-heading h2 {
+  margin-top: 0.55rem;
+  color: var(--brand-ink);
+  font-size: clamp(2rem, 4vw, 3.7rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+}
+
+.home-section-heading-light h2 { color: white; }
+.home-section-heading-light .home-secondary-button { flex-shrink: 0; }
+
+.home-food-card,
+.home-popular-card {
+  overflow: hidden;
+  border: 1px solid #f0dccc;
+  border-radius: 1.35rem;
+  background: white;
+  box-shadow: 0 10px 28px rgb(73 34 12 / 0.07);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.home-food-card:hover,
+.home-popular-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 42px rgb(73 34 12 / 0.13);
+}
+
+.home-food-image { height: 14rem; overflow: hidden; }
+.home-how-section { background: var(--brand-ink); padding: 5.5rem 0; }
+
+.home-step {
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  padding-top: 1rem;
+  color: white;
+}
+
+.home-step-number { color: #ffd166; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.16em; }
+.home-step h3 { margin-top: 2.1rem; font-size: 1.15rem; font-weight: 900; }
+.home-step p { margin-top: 0.65rem; color: rgb(255 255 255 / 0.6); font-size: 0.9rem; line-height: 1.6; }
+
+.home-category-section { padding-bottom: 5.5rem; }
+.home-category-card {
+  display: grid;
+  min-height: 9rem;
+  align-content: space-between;
+  border: 1px solid #f0dccc;
+  border-radius: 1.2rem;
+  background: #fff;
+  padding: 1.1rem;
+  color: var(--brand-ink);
+  font-size: 1.1rem;
+  font-weight: 900;
+  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.home-category-card:hover { background: var(--brand-orange); color: white; transform: translateY(-4px); }
+.home-category-number { color: var(--brand-orange-dark); font-size: 0.7rem; letter-spacing: 0.16em; }
+.home-category-card:hover .home-category-number { color: #ffd166; }
+.home-category-plus { justify-self: end; font-size: 1.5rem; line-height: 1; }
+
+.home-promos { padding-bottom: 5.5rem; }
+.home-promo-card { min-height: 23rem; position: relative; overflow: hidden; border-radius: 1.35rem; background: var(--brand-ink); }
+.home-promo-overlay { position: absolute; inset: auto 0 0; padding: 1.4rem; color: white; background: linear-gradient(transparent, rgb(20 8 3 / 0.95) 45%); }
+.home-promo-overlay > span { color: #ffd166; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; }
+.home-promo-overlay h3 { margin-top: 0.45rem; font-size: 1.55rem; font-weight: 900; }
+.home-promo-overlay p { margin-top: 0.4rem; max-width: 28rem; color: rgb(255 255 255 / 0.72); font-size: 0.9rem; }
+.home-promo-overlay .home-secondary-button { padding: 0.65rem 0.9rem; font-size: 0.8rem; }
+
+.home-empty-state { margin-top: 2rem; border: 1px dashed #e8cbb8; border-radius: 1rem; background: white; padding: 2rem; text-align: center; color: var(--brand-muted); }
+.home-final-cta { background: #fff0df; padding: 6.5rem 0; }
+.home-final-cta h2 { margin-top: 0.7rem; color: var(--brand-ink); font-size: clamp(2.2rem, 5vw, 4.8rem); font-weight: 900; letter-spacing: -0.06em; line-height: 0.95; }
+.home-final-cta p:not(.home-eyebrow) { margin: 1rem auto 0; max-width: 34rem; color: var(--brand-muted); line-height: 1.7; }
+
+@media (max-width: 640px) {
+  .home-section-heading { align-items: start; flex-direction: column; }
+  .home-branch-wrap { margin-top: -1.5rem; }
+  .home-hero { min-height: 650px !important; }
+  .home-hero-shade { background: linear-gradient(180deg, rgb(22 10 5 / 0.45), rgb(22 10 5 / 0.92) 78%); }
+}
+
 .section-band {
   position: relative;
 }

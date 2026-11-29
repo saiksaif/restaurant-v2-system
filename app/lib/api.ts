@@ -1,4 +1,3 @@
-import { DUMMY_BLUE_IMAGE } from "./images";
 import type { StoredCartItem } from "./cart";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
@@ -188,7 +187,7 @@ export function money(value: number) {
 }
 
 export function productImageUrl(imageUrl?: string | null) {
-  if (!imageUrl) return DUMMY_BLUE_IMAGE;
+  if (!imageUrl) return "/heera-chargha-feast.png";
   if (imageUrl.startsWith("/uploads/")) return `${apiBaseUrl()}${imageUrl}`;
   return imageUrl;
 }

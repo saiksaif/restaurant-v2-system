@@ -5,14 +5,14 @@ import { PageShell } from "../components/SiteChrome";
 import { getDeals } from "../lib/api";
 import { DEFAULT_OG_IMAGE } from "../lib/seo";
 
-const dealsDescription = "View Pak Fri Chicks value deals, combo meals, family bundles, and featured fast-food offers.";
+const dealsDescription = "View Heera Chargha value deals, family meals, BBQ bundles, and featured Pakistani food offers.";
 
 export const metadata: Metadata = {
   title: "Deals",
   description: dealsDescription,
   alternates: { canonical: "/deals" },
   openGraph: {
-    title: "Pak Fri Chicks Deals",
+    title: "Heera Chargha Deals",
     description: dealsDescription,
     url: "/deals",
     images: [DEFAULT_OG_IMAGE],

@@ -7,11 +7,11 @@ const restaurantPhone = process.env.RESTAURANT_PHONE || "0324 4442922";
 const restaurantPhone2 = process.env.RESTAURANT_PHONE_2 || "03074444758";
 const phoneHref = `tel:${restaurantPhone.replace(/[^\d+]/g, "")}`;
 const phoneHref2 = `tel:${restaurantPhone2.replace(/[^\d+]/g, "")}`;
-const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurantAddress)}`;
+const mapHref = "https://maps.app.goo.gl/rdPdzkohM4QDDfH36";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: `Contact Pak Fri Chicks at ${restaurantAddress} for pickup, delivery, order questions, and restaurant support.`,
+  description: `Contact Heera Chargha at ${restaurantAddress} for pickup, delivery, order questions, and restaurant support.`,
   alternates: { canonical: "/contact" },
 };
 
@@ -22,7 +22,7 @@ export default function ContactPage() {
         <section className="grid content-start gap-8">
           <div>
             <p className="text-sm font-semibold uppercase text-red-700">Contact</p>
-            <h1 className="mt-2 max-w-3xl text-4xl font-semibold">Talk to Pak Fri Chicks.</h1>
+            <h1 className="mt-2 max-w-3xl text-4xl font-semibold">Talk to Heera Chargha.</h1>
             <p className="mt-4 max-w-2xl leading-7 text-stone-600">
               Call us for order changes, pickup timing, delivery questions, or help tracking an online order.
             </p>
@@ -49,7 +49,7 @@ export default function ContactPage() {
           <section className="rounded-md border border-stone-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold">Location</h2>
             <h2 className="mt-3 text-2xl font-semibold leading-snug">{restaurantAddress}</h2>
-            <a className="mt-4 inline-flex rounded-full border border-stone-300 px-5 py-2 text-sm font-semibold text-stone-800 hover:border-red-200 hover:text-red-800" href={mapHref} target="_blank" rel="noreferrer">
+              <a aria-label="Open Heera Chargha location in Google Maps" className="mt-4 inline-flex rounded-full border border-stone-300 px-5 py-2 text-sm font-semibold text-stone-800 hover:border-red-200 hover:text-red-800" href={mapHref} target="_blank" rel="noreferrer">
                 Open in maps
               </a>
             </section>
@@ -105,7 +105,7 @@ export default function ContactPage() {
           </section>
 
           <section className="overflow-hidden rounded-md border border-stone-200 bg-white shadow-sm">
-            <div className="aspect-[4/3] bg-[url('/bg.webp')] bg-cover bg-center" />
+            <div className="aspect-[4/3] bg-[url('/heera-chargha-bbq.png')] bg-cover bg-center" />
             <div className="p-5">
               <h2 className="font-semibold">Pickup and Delivery</h2>
               <p className="mt-2 text-sm leading-6 text-stone-600">

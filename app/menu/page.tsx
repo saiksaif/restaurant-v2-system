@@ -8,14 +8,14 @@ import { getDeals, getMenu } from "../lib/api";
 import { BranchSelector } from "../components/BranchSelector";
 import { DEFAULT_OG_IMAGE } from "../lib/seo";
 
-const menuDescription = "Browse Pak Fri Chicks deals, fried chicken, zinger burgers, pizzas, fries, wraps, sides, drinks, and delivery-ready value meals.";
+const menuDescription = "Browse Heera Chargha chargha, sajji, BBQ, karahi, rice, sides, drinks, deals, and delivery-ready meals.";
 
 export const metadata: Metadata = {
   title: "Menu",
   description: menuDescription,
   alternates: { canonical: "/menu" },
   openGraph: {
-    title: "Pak Fri Chicks Menu",
+    title: "Heera Chargha Menu",
     description: menuDescription,
     url: "/menu",
     images: [DEFAULT_OG_IMAGE],
