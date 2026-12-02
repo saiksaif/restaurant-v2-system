@@ -5,7 +5,7 @@ import { MenuCartSummary } from "../components/MenuCartSummary";
 import { MenuGrid } from "../components/MenuGrid";
 import { MenuSectionTabs } from "../components/MenuSectionTabs";
 import { PageShell } from "../components/SiteChrome";
-import { getBranches, getDeals, getMenu } from "../lib/api";
+import { getBranches, getDeals, getMenu, getPublicSiteConfig } from "../lib/api";
 import { BranchGate } from "../components/BranchGate";
 import { DEFAULT_OG_IMAGE } from "../lib/seo";
 
@@ -43,7 +43,8 @@ export default async function MenuPage({ searchParams }: { searchParams?: Promis
     );
   }
 
-  const [deals, menu, branches] = await Promise.all([getDeals(branch), getMenu(branch), getBranches()]);
+  const [deals, menu, branches, siteConfig] = await Promise.all([getDeals(branch), getMenu(branch), getBranches(), getPublicSiteConfig()]);
+  const dealsEnabled = siteConfig.websiteDealsEnabled;
   const selectedBranch = branches.find((item) => item.slug === branch);
   const filteredDeals = query ? deals.filter((deal) => `${deal.name} ${deal.description || ""}`.toLowerCase().includes(query)) : deals;
   const filteredMenu = query ? menu.filter((item) => `${item.name} ${item.category_name || ""} ${item.sub_category_name || ""} ${item.online_description || ""}`.toLowerCase().includes(query)) : menu;
@@ -63,7 +64,7 @@ export default async function MenuPage({ searchParams }: { searchParams?: Promis
       })),
     };
   });
-  const sections = [{ id: "deals", label: "Deals", children: [] }, ...menuSections];
+  const sections = [...(dealsEnabled ? [{ id: "deals", label: "Deals", children: [] }] : []), ...menuSections];
 
   return (
     <PageShell>
@@ -79,13 +80,13 @@ export default async function MenuPage({ searchParams }: { searchParams?: Promis
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           <div className="grid gap-10">
-            <section className="scroll-mt-44" id="deals">
+            {dealsEnabled ? <section className="scroll-mt-44" id="deals">
               <div className="mb-4">
                 <p className="text-sm font-semibold uppercase text-red-700">Deals</p>
                 <h2 className="mt-1 text-2xl font-black text-stone-950">Deals</h2>
               </div>
               <DealGrid deals={filteredDeals} />
-            </section>
+            </section> : null}
 
             {[...grouped.entries()].map(([category, items]) => {
               const categoryId = sectionId(category);

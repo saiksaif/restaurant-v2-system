@@ -53,7 +53,7 @@ function TrackContent() {
     <main className="track-page reference-section">
       <section>
         <p className="reference-eyebrow">Track order</p>
-        <h1 className="about-title">Know where your order is.</h1>
+        <div className="about-title text-xl">Know where your order is.</div>
         <form className="track-form" onSubmit={submit}>
           <input className="rounded-md border border-stone-200 px-3 py-2" required placeholder="Order code" value={code} onChange={(event) => setCode(event.target.value)} />
           <input className="rounded-md border border-stone-200 px-3 py-2" required placeholder="Phone number" value={phone} onChange={(event) => setPhone(event.target.value)} />

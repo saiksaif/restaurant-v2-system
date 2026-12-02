@@ -11,22 +11,16 @@ import {
 import { getBranches, type Branch } from "../lib/api";
 
 const links = [
-  ["/", "Home"],
   ["/menu", "Menu"],
-  ["/deals", "Deals"],
   ["/about", "Our story"],
+  ["/track", "Track order"],
   ["/contact", "Contact"],
 ];
 
 function MenuIcon() {
   return (
     <svg aria-hidden="true" className="icon" fill="none" viewBox="0 0 24 24">
-      <path
-        d="M4 7h16M4 12h16M4 17h16"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.8"
-      />
+      <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
     </svg>
   );
 }
@@ -34,36 +28,33 @@ function MenuIcon() {
 function CloseIcon() {
   return (
     <svg aria-hidden="true" className="icon" fill="none" viewBox="0 0 24 24">
-      <path
-        d="m6 6 12 12M18 6 6 18"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.8"
-      />
+      <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
     </svg>
   );
 }
 
+function ArrowIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M3.5 12.5 12 4m0 0H5m7 0v7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.4" /></svg>;
+}
+
+function BottomIcon({ kind }: { kind: "menu" | "track" }) {
+  return kind === "menu" ? (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" /></svg>
+  ) : (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.4" /><path d="m14.9 9.1-2 4.3-3.8 1.5 1.5-3.8 4.3-2Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.4" /></svg>
+  );
+}
+
 export function SiteHeader() {
-  const { config } = useOrderAvailability();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuClosing, setMobileMenuClosing] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const closeTimerRef = useRef<number | null>(null);
-  const timing = config?.onlineOrdering
-    ? `${config.onlineOrdering.startLabel} - ${config.onlineOrdering.endLabel}`
-    : "2:00 PM - 4:00 AM";
   const branchQuery = selectedBranch
     ? `?branch=${encodeURIComponent(selectedBranch.slug)}`
     : "";
   const branchAwareHref = (href: string) =>
-    href === "/" || href === "/menu" || href === "/deals"
-      ? `${href}${branchQuery}`
-      : href;
-  const visibleLinks = config?.websiteDealsEnabled === false
-    ? links.filter(([href]) => href !== "/deals")
-    : links;
-  const changeBranchHref = "/?changeBranch=1";
+    href === "/" || href === "/menu" ? `${href}${branchQuery}` : href;
 
   const closeMobileMenu = useCallback(() => {
     if (!mobileMenuOpen || mobileMenuClosing) return;
@@ -72,19 +63,18 @@ export function SiteHeader() {
       setMobileMenuOpen(false);
       setMobileMenuClosing(false);
       closeTimerRef.current = null;
-    }, 220);
+    }, 180);
   }, [mobileMenuClosing, mobileMenuOpen]);
 
   useEffect(() => {
     const slug = window.localStorage.getItem("public_branch_slug");
-    if (slug)
+    if (slug) {
       getBranches()
         .then((branches) =>
-          setSelectedBranch(
-            branches.find((branch) => branch.slug === slug) || null,
-          ),
+          setSelectedBranch(branches.find((branch) => branch.slug === slug) || null),
         )
         .catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -111,32 +101,18 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header">
-        <div className="site-notice">
-          <div>
-            <span className="site-notice-dot" /> Fresh desi food, served daily
-          </div>
-          <span className="hidden sm:inline">Order timings · {timing}</span>
-        </div>
         <div className="site-header-inner">
-          <Link className="site-brand" href="/" aria-label="Heera Chargha home">
-            <span className="site-brand-mark">
-              <img alt="Heera Chargha logo" src="/logo.jpeg" />
-            </span>
-            <span className="site-brand-name">
-              Heera <strong>Chargha</strong>
-            </span>
+          <Link className="site-brand" href={branchAwareHref("/")} aria-label="Heera Chargha home">
+            <span className="site-brand-mark"><img alt="" src="/logo.jpeg" /></span>
+            <span className="site-brand-name">Heera <strong>Chargha</strong></span>
           </Link>
           <nav className="site-nav" aria-label="Primary navigation">
-            {visibleLinks.map(([href, label]) => (
-              <Link href={branchAwareHref(href)} key={href}>
-                {label}
-              </Link>
-            ))}
+            {links.map(([href, label]) => <Link href={branchAwareHref(href)} key={href}>{label}</Link>)}
           </nav>
           <div className="site-header-actions">
-            <Link className="site-branch-link" href={changeBranchHref}>
+            <Link className="site-branch-link" href="/?changeBranch=1" aria-label={`Change branch. Current branch: ${selectedBranch?.name || "Choose branch"}`}>
+              <span className="branch-marker" aria-hidden="true" />
               <span>{selectedBranch?.name || "Choose branch"}</span>
-              <small>Change</small>
             </Link>
             <OrderLinkWithCount />
             <button
@@ -145,73 +121,28 @@ export function SiteHeader() {
               aria-label="Open navigation"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(true)}
-            >
-              <MenuIcon />
-            </button>
+            ><MenuIcon /></button>
           </div>
         </div>
       </header>
 
       {mobileMenuOpen ? (
-        <div
-          className={`mobile-menu-overlay ${mobileMenuClosing ? "is-closing" : "is-open"}`}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Site navigation"
-        >
-          <button
-            className="mobile-menu-backdrop"
-            aria-label="Close navigation"
-            type="button"
-            onClick={closeMobileMenu}
-          />
+        <div className={`mobile-menu-overlay ${mobileMenuClosing ? "is-closing" : "is-open"}`} role="dialog" aria-modal="true" aria-label="Site navigation">
+          <button className="mobile-menu-backdrop" aria-label="Close navigation" type="button" onClick={closeMobileMenu} />
           <div className="mobile-menu-drawer">
             <div className="mobile-drawer-head">
-              <Link
-                className="site-brand"
-                href={branchAwareHref("/")}
-                onClick={closeMobileMenu}
-              >
-                <span className="site-brand-mark">
-                  <img alt="Heera Chargha logo" src="/logo.jpeg" />
-                </span>
-                <span className="site-brand-name">
-                  Heera <strong>Chargha</strong>
-                </span>
+              <Link className="site-brand" href={branchAwareHref("/")} onClick={closeMobileMenu}>
+                <span className="site-brand-mark"><img alt="" src="/logo.jpeg" /></span>
+                <span className="site-brand-name">Heera <strong>Chargha</strong></span>
               </Link>
-              <button
-                className="mobile-close-button"
-                type="button"
-                aria-label="Close navigation"
-                onClick={closeMobileMenu}
-              >
-                <CloseIcon />
-              </button>
+              <button className="mobile-close-button" type="button" aria-label="Close navigation" onClick={closeMobileMenu}><CloseIcon /></button>
             </div>
-            <nav className="mobile-nav">
-              {visibleLinks.map(([href, label]) => (
-                <Link
-                  href={branchAwareHref(href)}
-                  key={href}
-                  onClick={closeMobileMenu}
-                >
-                  {label}
-                </Link>
-              ))}
-              <Link href={changeBranchHref} onClick={closeMobileMenu}>
-                Change branch
-              </Link>
-              <Link
-                className="mobile-order-link"
-                href="/order"
-                onClick={closeMobileMenu}
-              >
-                Order now
-              </Link>
+            <nav className="mobile-nav" aria-label="Mobile navigation">
+              {links.map(([href, label]) => <Link href={branchAwareHref(href)} key={href} onClick={closeMobileMenu}>{label}<ArrowIcon /></Link>)}
+              <Link href="/?changeBranch=1" onClick={closeMobileMenu}>Change branch<ArrowIcon /></Link>
+              <Link className="mobile-order-link" href="/menu" onClick={closeMobileMenu}>Order from the menu</Link>
             </nav>
-            <div className="mobile-drawer-foot">
-              Chargha · Sajji · BBQ · Karahi
-            </div>
+            <div className="mobile-drawer-foot"><span>{selectedBranch?.name || "Choose a branch"}</span><span>{timing}</span></div>
           </div>
         </div>
       ) : null}
@@ -221,17 +152,11 @@ export function SiteHeader() {
 }
 
 export function MobileBottomNav() {
-  const { config } = useOrderAvailability();
   return (
-    <nav className="mobile-bottom-nav">
-      <Link href="/menu">
-        <span>Menu</span>
-      </Link>
-      {config?.websiteDealsEnabled !== false ? <Link href="/deals"><span>Deals</span></Link> : null}
+    <nav className="mobile-bottom-nav" aria-label="Quick navigation">
+      <Link href="/menu"><BottomIcon kind="menu" /><span>Menu</span></Link>
+      <Link href="/track"><BottomIcon kind="track" /><span>Track</span></Link>
       <OrderLinkWithCount bottom />
-      <Link href="/track">
-        <span>Track</span>
-      </Link>
     </nav>
   );
 }
@@ -240,8 +165,8 @@ export function SiteFooter() {
   const { config } = useOrderAvailability();
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const timing = config?.onlineOrdering
-    ? `${config.onlineOrdering.startLabel} - ${config.onlineOrdering.endLabel}`
-    : "2:00 PM - 4:00 AM";
+    ? `${config.onlineOrdering.startLabel} – ${config.onlineOrdering.endLabel}`
+    : "2:00 PM – 4:00 AM";
 
   useEffect(() => {
     const loadSelectedBranch = () => {
@@ -251,14 +176,9 @@ export function SiteFooter() {
         return;
       }
       getBranches()
-        .then((branches) =>
-          setSelectedBranch(
-            branches.find((branch) => branch.slug === slug) || null,
-          ),
-        )
+        .then((branches) => setSelectedBranch(branches.find((branch) => branch.slug === slug) || null))
         .catch(() => setSelectedBranch(null));
     };
-
     loadSelectedBranch();
     window.addEventListener("storage", loadSelectedBranch);
     window.addEventListener("public-branch-change", loadSelectedBranch);
@@ -267,44 +187,36 @@ export function SiteFooter() {
       window.removeEventListener("public-branch-change", loadSelectedBranch);
     };
   }, []);
+
   return (
     <footer className="site-footer">
       <div className="site-footer-main">
-        <div>
-          <img
-            className="site-footer-logo "
-            src="/logo.jpeg"
-            alt="Heera Chargha logo   "
-          />
-          <p className="site-footer-kicker">Taste the tradition</p>
-          <h2>
-            Traditional flavours, prepared with care and delivered with warmth.
-          </h2>
-          <Link className="site-footer-button" href="/order">
-            Order now
+        <div className="site-footer-intro">
+          <Link className="footer-brand" href="/" aria-label="Heera Chargha home">
+            <img src="/logo.jpeg" alt="" />
+            <span>Heera <strong>Chargha</strong></span>
           </Link>
+          <h2>Gather round.<br /><em>The good food’s here.</em></h2>
+          <Link className="site-footer-button" href="/menu">Explore the menu <ArrowIcon /></Link>
         </div>
         <div className="site-footer-columns">
           <div>
             <h3>Explore</h3>
             <Link href="/menu">Menu</Link>
-              {config?.websiteDealsEnabled !== false ? <Link href="/deals">Deals</Link> : null}
             <Link href="/about">Our story</Link>
-            <Link href="/track">Track order</Link>
+            <Link href="/track">Track an order</Link>
+            <Link href="/contact">Contact</Link>
           </div>
           <div>
             <h3>Visit</h3>
-            <span>{selectedBranch?.address || "Choose a branch to see its address"}</span>
-            <span>{timing}</span>
-            <span>Delivery & pickup</span>
-            <Link href="/contact">Contact us</Link>
+            <Link className="footer-branch" href="/?changeBranch=1">{selectedBranch?.name || "Choose a branch"}<ArrowIcon /></Link>
+            <span>{selectedBranch?.address || "Select a branch to see its address"}</span>
+            <span>Online ordering {timing}</span>
           </div>
         </div>
       </div>
       <div className="site-footer-bottom">
-        <span>
-          © {new Date().getFullYear()} Heera Chargha. All rights reserved.
-        </span>
+        <span>© {new Date().getFullYear()} Heera Chargha</span>
         <span>Made for memorable meals.</span>
       </div>
     </footer>

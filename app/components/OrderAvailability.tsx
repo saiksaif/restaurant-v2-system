@@ -60,7 +60,7 @@ export function OrderAvailabilityProvider({ children }: { children: ReactNode })
   return (
     <OrderAvailabilityContext.Provider value={value}>
       {config?.onlineOrdering && !config.onlineOrdering.acceptingOrders ? (
-        <div className="bg-stone-950 px-4 py-3 text-center text-sm font-black text-white sm:px-6">
+        <div className="order-status-banner">
           {config.onlineOrdering.message}
         </div>
       ) : null}

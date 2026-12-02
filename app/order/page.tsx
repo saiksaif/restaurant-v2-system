@@ -322,10 +322,9 @@ function OrderPageContent() {
               )) : (
                 <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 p-8 text-center">
                   <div className="text-lg font-semibold text-stone-950">Your cart is empty</div>
-                  <p className="mt-2 text-sm leading-6 text-stone-600">Add items from the menu or deals page, then return here to finish checkout.</p>
+                  <p className="mt-2 text-sm leading-6 text-stone-600">Add items from the menu, then return here to finish checkout.</p>
                   <div className="mt-5 flex flex-wrap justify-center gap-3">
                     <Link className="rounded-full bg-red-700 px-5 py-2 text-sm font-semibold text-white hover:bg-red-800" href="/menu">Browse menu</Link>
-                    <Link className="rounded-full border border-stone-300 px-5 py-2 text-sm font-semibold text-stone-800 hover:border-red-200 hover:text-red-800" href="/deals">View deals</Link>
                   </div>
                 </div>
               )}

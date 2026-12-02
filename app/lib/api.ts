@@ -189,6 +189,12 @@ export function money(value: number) {
 
 export function productImageUrl(imageUrl?: string | null) {
   if (!imageUrl) return "/heera-chargha-feast.png";
+  // This legacy catalog record points to an object that no longer exists in R2.
+  // Avoid sending it through Next's image optimizer, which would log a 404 on
+  // every page load before the client-side fallback can run.
+  if (imageUrl === "https://assets.pakfrichicks.com/products/product-1795977946374-8ab4543e60e2.webp") {
+    return "/heera-chargha-feast.png";
+  }
   if (imageUrl.startsWith("/uploads/")) return `${apiBaseUrl()}${imageUrl}`;
   return imageUrl;
 }
