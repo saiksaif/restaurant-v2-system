@@ -4,173 +4,213 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { CartToast, OrderLinkWithCount } from "./CartStatus";
-import { OrderAvailabilityProvider, useOrderAvailability } from "./OrderAvailability";
+import {
+  OrderAvailabilityProvider,
+  useOrderAvailability,
+} from "./OrderAvailability";
+import { getBranches, type Branch } from "../lib/api";
 
 const links = [
   ["/", "Home"],
   ["/menu", "Menu"],
   ["/deals", "Deals"],
-  ["/track", "Track"],
-  ["/about", "About"],
+  ["/about", "Our story"],
   ["/contact", "Contact"],
 ];
+
+function MenuIcon() {
+  return (
+    <svg aria-hidden="true" className="icon" fill="none" viewBox="0 0 24 24">
+      <path
+        d="M4 7h16M4 12h16M4 17h16"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg aria-hidden="true" className="icon" fill="none" viewBox="0 0 24 24">
+      <path
+        d="m6 6 12 12M18 6 6 18"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
 
 export function SiteHeader() {
   const { config } = useOrderAvailability();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuClosing, setMobileMenuClosing] = useState(false);
+  const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const closeTimerRef = useRef<number | null>(null);
-  const logoUrl = "/logo.jpeg";
-  const restaurantName = "Heera Chargha";
-
-  const openMobileMenu = useCallback(() => {
-    if (closeTimerRef.current) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-
-    setMobileMenuClosing(false);
-    setMobileMenuOpen(true);
-  }, []);
+  const timing = config?.onlineOrdering
+    ? `${config.onlineOrdering.startLabel} - ${config.onlineOrdering.endLabel}`
+    : "2:00 PM - 4:00 AM";
+  const branchQuery = selectedBranch
+    ? `?branch=${encodeURIComponent(selectedBranch.slug)}`
+    : "";
+  const branchAwareHref = (href: string) =>
+    href === "/" || href === "/menu" || href === "/deals"
+      ? `${href}${branchQuery}`
+      : href;
+  const visibleLinks = config?.websiteDealsEnabled === false
+    ? links.filter(([href]) => href !== "/deals")
+    : links;
+  const changeBranchHref = "/?changeBranch=1";
 
   const closeMobileMenu = useCallback(() => {
     if (!mobileMenuOpen || mobileMenuClosing) return;
-
     setMobileMenuClosing(true);
     closeTimerRef.current = window.setTimeout(() => {
       setMobileMenuOpen(false);
       setMobileMenuClosing(false);
       closeTimerRef.current = null;
-    }, 240);
+    }, 220);
   }, [mobileMenuClosing, mobileMenuOpen]);
 
   useEffect(() => {
+    const slug = window.localStorage.getItem("public_branch_slug");
+    if (slug)
+      getBranches()
+        .then((branches) =>
+          setSelectedBranch(
+            branches.find((branch) => branch.slug === slug) || null,
+          ),
+        )
+        .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeMobileMenu();
-      }
+      if (event.key === "Escape") closeMobileMenu();
     };
-
     const previousOverflow = document.body.style.overflow;
     document.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
-
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
   }, [closeMobileMenu, mobileMenuOpen]);
 
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current) {
-        window.clearTimeout(closeTimerRef.current);
-      }
-    };
-  }, []);
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    },
+    [],
+  );
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-red-900/10 bg-white/95 shadow-[0_14px_35px_rgba(28,25,23,0.08)] backdrop-blur">
-        <div className="bg-red-800 text-white">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-[0.7rem] font-black uppercase tracking-[0.2em] text-white/90 sm:px-6">
-            <span>Traditional taste, made fresh</span>
-            <span className="hidden text-white/75 md:inline">Chargha - sajji - BBQ - karahi</span>
+      <header className="site-header">
+        <div className="site-notice">
+          <div>
+            <span className="site-notice-dot" /> Fresh desi food, served daily
           </div>
+          <span className="hidden sm:inline">Order timings · {timing}</span>
         </div>
-
-        <div className="bg-[#fff8ea]">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <Link className="group flex min-w-0 items-center gap-3" href="/">
-              <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-red-900/20 bg-white shadow-sm ring-4 ring-red-800/10 transition group-hover:-translate-y-0.5 sm:h-14 sm:w-14">
-                <img alt={`${restaurantName} logo`} className="h-12 w-auto" src={logoUrl} />
-              </span>
-              <span className="grid min-w-0 leading-none">
-                <span className="truncate text-base font-black uppercase text-stone-950 sm:text-xl">{restaurantName}</span>
-                <span className="hidden text-xs font-black uppercase tracking-[0.18em] text-red-800 sm:block">Authentic Pakistani cuisine</span>
-              </span>
+        <div className="site-header-inner">
+          <Link className="site-brand" href="/" aria-label="Heera Chargha home">
+            <span className="site-brand-mark">
+              <img alt="Heera Chargha logo" src="/logo.jpeg" />
+            </span>
+            <span className="site-brand-name">
+              Heera <strong>Chargha</strong>
+            </span>
+          </Link>
+          <nav className="site-nav" aria-label="Primary navigation">
+            {visibleLinks.map(([href, label]) => (
+              <Link href={branchAwareHref(href)} key={href}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="site-header-actions">
+            <Link className="site-branch-link" href={changeBranchHref}>
+              <span>{selectedBranch?.name || "Choose branch"}</span>
+              <small>Change</small>
             </Link>
-
-            <nav className="hidden items-center rounded-full border border-red-900/10 bg-white p-1 text-sm font-black text-stone-800 shadow-sm lg:flex">
-              {links.map(([href, label]) => (
-                <Link className="rounded-full px-4 py-2 transition hover:bg-red-800 hover:text-white" href={href} key={href}>
-                  {label}
-                </Link>
-              ))}
-            </nav>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <OrderLinkWithCount />
-              <button
-                aria-controls="mobile-site-navigation"
-                aria-expanded={mobileMenuOpen}
-                aria-label="Open navigation menu"
-                className="grid h-11 w-11 place-items-center rounded-full border border-red-900/10 bg-white text-stone-950 shadow-sm transition hover:border-red-800/30 hover:bg-red-50 lg:hidden"
-                type="button"
-                onClick={openMobileMenu}
-              >
-                <span className="sr-only">Open navigation menu</span>
-                <span className="grid gap-1.5">
-                  <span className="block h-0.5 w-5 rounded-full bg-stone-950" />
-                  <span className="block h-0.5 w-5 rounded-full bg-stone-950" />
-                  <span className="block h-0.5 w-5 rounded-full bg-stone-950" />
-                </span>
-              </button>
-            </div>
+            <OrderLinkWithCount />
+            <button
+              className="site-menu-button"
+              type="button"
+              aria-label="Open navigation"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <MenuIcon />
+            </button>
           </div>
         </div>
       </header>
 
       {mobileMenuOpen ? (
-        <div className={`mobile-menu-overlay ${mobileMenuClosing ? "is-closing" : "is-open"}`} role="dialog" aria-modal="true" aria-label="Site navigation">
+        <div
+          className={`mobile-menu-overlay ${mobileMenuClosing ? "is-closing" : "is-open"}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site navigation"
+        >
           <button
-            aria-label="Close navigation menu"
             className="mobile-menu-backdrop"
+            aria-label="Close navigation"
             type="button"
             onClick={closeMobileMenu}
           />
-          <div
-            id="mobile-site-navigation"
-            className="mobile-menu-drawer"
-          >
-            <div className="flex items-center justify-between gap-4 border-b border-red-900/10 bg-white px-5 py-4">
-              <Link className="flex min-w-0 items-center gap-3" href="/" onClick={closeMobileMenu}>
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-red-900/20 bg-red-800 text-base font-black text-white shadow-sm ring-4 ring-red-800/10">
-                  {restaurantName.charAt(0)}
+          <div className="mobile-menu-drawer">
+            <div className="mobile-drawer-head">
+              <Link
+                className="site-brand"
+                href={branchAwareHref("/")}
+                onClick={closeMobileMenu}
+              >
+                <span className="site-brand-mark">
+                  <img alt="Heera Chargha logo" src="/logo.jpeg" />
                 </span>
-                <span className="grid min-w-0 leading-none">
-                  <span className="truncate text-sm font-black uppercase text-stone-950">{restaurantName}</span>
-                  <span className="text-[0.65rem] font-black uppercase tracking-[0.18em] text-red-800">Heera Chargha</span>
+                <span className="site-brand-name">
+                  Heera <strong>Chargha</strong>
                 </span>
               </Link>
               <button
-                aria-label="Close navigation menu"
-                className="relative h-10 w-10 shrink-0 rounded-full border border-red-900/10 bg-[#fff8ea] text-stone-950 shadow-sm transition hover:border-red-800/30 hover:bg-red-50"
+                className="mobile-close-button"
                 type="button"
+                aria-label="Close navigation"
                 onClick={closeMobileMenu}
               >
-                <span className="absolute left-1/2 top-1/2 block h-0.5 w-4 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-full bg-stone-950" />
-                <span className="absolute left-1/2 top-1/2 block h-0.5 w-4 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full bg-stone-950" />
+                <CloseIcon />
               </button>
             </div>
-
-            <nav className="grid gap-2 px-4 py-5 text-base font-black text-stone-950">
-              {links.map(([href, label]) => (
+            <nav className="mobile-nav">
+              {visibleLinks.map(([href, label]) => (
                 <Link
-                  className="rounded-md border border-red-900/10 bg-white px-4 py-3 shadow-sm transition hover:border-red-800/30 hover:bg-red-800 hover:text-white"
-                  href={href}
+                  href={branchAwareHref(href)}
                   key={href}
                   onClick={closeMobileMenu}
                 >
                   {label}
                 </Link>
               ))}
+              <Link href={changeBranchHref} onClick={closeMobileMenu}>
+                Change branch
+              </Link>
+              <Link
+                className="mobile-order-link"
+                href="/order"
+                onClick={closeMobileMenu}
+              >
+                Order now
+              </Link>
             </nav>
-
-            <div className="mt-auto border-t border-red-900/10 bg-white/75 px-5 py-4 text-xs font-black uppercase tracking-[0.18em] text-red-800">
-              Chargha - sajji - BBQ - karahi
+            <div className="mobile-drawer-foot">
+              Chargha · Sajji · BBQ · Karahi
             </div>
           </div>
         </div>
@@ -181,68 +221,91 @@ export function SiteHeader() {
 }
 
 export function MobileBottomNav() {
+  const { config } = useOrderAvailability();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-red-900/10 bg-white/95 px-3 py-2 shadow-[0_-14px_35px_rgba(28,25,23,0.12)] backdrop-blur lg:hidden">
-      <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-2 text-center text-xs font-black text-stone-800">
-        <Link className="rounded-md px-2 py-2 hover:bg-red-50 hover:text-red-800" href="/menu">
-          <span className="block text-lg leading-none">M</span>
-          <span>Menu</span>
-        </Link>
-        <Link className="rounded-md px-2 py-2 text-red-800 hover:bg-red-50" href="/deals">
-          <span className="block text-lg leading-none">%</span>
-          <span>Deals</span>
-        </Link>
-        <OrderLinkWithCount bottom />
-        <Link className="rounded-md px-2 py-2 hover:bg-red-50 hover:text-red-800" href="/track">
-          <span className="block text-lg leading-none">#</span>
-          <span>Track</span>
-        </Link>
-      </div>
+    <nav className="mobile-bottom-nav">
+      <Link href="/menu">
+        <span>Menu</span>
+      </Link>
+      {config?.websiteDealsEnabled !== false ? <Link href="/deals"><span>Deals</span></Link> : null}
+      <OrderLinkWithCount bottom />
+      <Link href="/track">
+        <span>Track</span>
+      </Link>
     </nav>
   );
 }
 
 export function SiteFooter() {
   const { config } = useOrderAvailability();
-  const logoUrl = "/logo.jpeg";
-  const restaurantName = "Heera Chargha";
-  const timing = config?.onlineOrdering ? `${config.onlineOrdering.startLabel} - ${config.onlineOrdering.endLabel}` : "12:00 PM - 5:00 AM";
+  const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
+  const timing = config?.onlineOrdering
+    ? `${config.onlineOrdering.startLabel} - ${config.onlineOrdering.endLabel}`
+    : "2:00 PM - 4:00 AM";
+
+  useEffect(() => {
+    const loadSelectedBranch = () => {
+      const slug = window.localStorage.getItem("public_branch_slug");
+      if (!slug) {
+        setSelectedBranch(null);
+        return;
+      }
+      getBranches()
+        .then((branches) =>
+          setSelectedBranch(
+            branches.find((branch) => branch.slug === slug) || null,
+          ),
+        )
+        .catch(() => setSelectedBranch(null));
+    };
+
+    loadSelectedBranch();
+    window.addEventListener("storage", loadSelectedBranch);
+    window.addEventListener("public-branch-change", loadSelectedBranch);
+    return () => {
+      window.removeEventListener("storage", loadSelectedBranch);
+      window.removeEventListener("public-branch-change", loadSelectedBranch);
+    };
+  }, []);
   return (
-    <footer className="footer-section overflow-hidden bg-stone-950 text-stone-200">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_.9fr] lg:items-end">
-        <div className="animate-rise">
-          <img alt={`${restaurantName} logo`} className="h-16 w-auto" src={logoUrl} />
-          <p className="mt-5 text-sm font-black uppercase tracking-[0.24em] text-amber-300">Traditional taste, made fresh</p>
-          <h2 className="mt-6 max-w-2xl text-2xl font-black leading-tight text-white sm:text-4xl">
-            Authentic chargha, sajji, BBQ, karahi, and Pakistani favorites delivered to your door.
+    <footer className="site-footer">
+      <div className="site-footer-main">
+        <div>
+          <img
+            className="site-footer-logo "
+            src="/logo.jpeg"
+            alt="Heera Chargha logo   "
+          />
+          <p className="site-footer-kicker">Taste the tradition</p>
+          <h2>
+            Traditional flavours, prepared with care and delivered with warmth.
           </h2>
-          <div className="mt-7 flex flex-wrap gap-3 text-sm font-bold">
-            <Link className="button-lift rounded-full bg-red-700 px-5 py-3 text-white hover:bg-red-800" href="/order">
-              Cart
-            </Link>
-            <Link className="button-lift rounded-full border border-white/20 px-5 py-3 text-white hover:bg-white/10" href="/menu">
-              View menu
-            </Link>
-          </div>
+          <Link className="site-footer-button" href="/order">
+            Order now
+          </Link>
         </div>
-        <div className="animate-card grid gap-6 rounded-md border border-white/10 bg-white/5 p-6 backdrop-blur">
-          <div className="grid gap-2 text-sm text-stone-400">
-            <span className="font-bold uppercase tracking-[0.2em] text-amber-300">Open daily</span>
+        <div className="site-footer-columns">
+          <div>
+            <h3>Explore</h3>
+            <Link href="/menu">Menu</Link>
+              {config?.websiteDealsEnabled !== false ? <Link href="/deals">Deals</Link> : null}
+            <Link href="/about">Our story</Link>
+            <Link href="/track">Track order</Link>
+          </div>
+          <div>
+            <h3>Visit</h3>
+            <span>{selectedBranch?.address || "Choose a branch to see its address"}</span>
             <span>{timing}</span>
-            <span>Delivery and pickup</span>
-          </div>
-          <div className="grid gap-3 text-sm">
-            <Link className="text-stone-300 hover:text-white" href="/menu">
-              Menu
-            </Link>
-            <Link className="text-stone-300 hover:text-white" href="/track">
-              Track order
-            </Link>
-            <Link className="text-stone-300 hover:text-white" href="/about">
-              About
-            </Link>
+            <span>Delivery & pickup</span>
+            <Link href="/contact">Contact us</Link>
           </div>
         </div>
+      </div>
+      <div className="site-footer-bottom">
+        <span>
+          © {new Date().getFullYear()} Heera Chargha. All rights reserved.
+        </span>
+        <span>Made for memorable meals.</span>
       </div>
     </footer>
   );
@@ -251,9 +314,9 @@ export function SiteFooter() {
 export function PageShell({ children }: { children: ReactNode }) {
   return (
     <OrderAvailabilityProvider>
-      <div className="min-h-screen bg-stone-50 text-stone-950">
+      <div className="site-page">
         <SiteHeader />
-        <div className="pb-20 lg:pb-0">{children}</div>
+        <div className="site-content">{children}</div>
         <SiteFooter />
         <MobileBottomNav />
       </div>

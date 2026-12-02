@@ -1,30 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageShell } from "../components/SiteChrome";
 
-export const metadata: Metadata = {
-  title: "About",
-  description: "Learn about Heera Chargha, a Lahore restaurant serving traditional chargha, BBQ, sajji, karahi, and quick local delivery.",
-  alternates: { canonical: "/about" },
-};
+export const metadata: Metadata = { title: "Our Story", description: "Learn about Heera Chargha and its traditional Pakistani food." , alternates: { canonical: "/about" } };
 
 export default function AboutPage() {
-  return (
-    <PageShell>
-      <main className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_420px]">
-        <section>
-          <p className="text-sm font-semibold uppercase text-red-700">About us</p>
-          <h1 className="mt-2 text-4xl font-semibold">Restaurant food with deli speed.</h1>
-          <p className="mt-5 max-w-3xl text-lg leading-8 text-stone-600">
-            We run a compact kitchen focused on dependable everyday food: sandwiches, burgers, sides, drinks, and deli specials made for quick service and local delivery.
-          </p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            {["Fresh prep", "Local delivery", "Simple tracking"].map((item) => (
-              <div className="rounded-md border border-stone-200 bg-white p-5 font-semibold" key={item}>{item}</div>
-            ))}
-          </div>
-        </section>
-        <img alt="Heera Chargha chargha, sajji, karahi, BBQ, naan, and traditional Pakistani food" className="h-full min-h-80 rounded-md object-cover" src="/heera-chargha-feast.png" />
-      </main>
-    </PageShell>
-  );
+  return <PageShell><main><section className="reference-section"><div className="reference-editorial"><div><p className="reference-eyebrow">Our story</p><h1 className="about-title">A table built around tradition.</h1><p className="about-copy">Heera Chargha brings the warmth of a Pakistani family table to every order: honest ingredients, time-tested recipes, generous portions, and food prepared with care.</p><div className="reference-hero-actions"><Link className="reference-button" href="/menu">Explore the menu</Link><Link className="reference-button-outline" href="/#branches">Choose a branch</Link></div></div><img src="/heera-chargha-feast.png" alt="A traditional Heera Chargha feast" /></div></section><section className="reference-section soft"><div className="reference-section-head"><div><p className="reference-eyebrow">What matters to us</p><h2>Simple food. Properly made.</h2></div></div><div className="about-values"><article><span>01</span><h3>Fresh preparation</h3><p>We prepare our dishes to order so the table receives the texture, aroma, and warmth it deserves.</p></article><article><span>02</span><h3>Authentic flavour</h3><p>Our menu is rooted in the familiar spices, grilling, and hospitality of Pakistani cuisine.</p></article><article><span>03</span><h3>Easy ordering</h3><p>Choose your branch, build your meal, and track delivery or pickup without the friction.</p></article></div></section><section className="reference-final-cta"><p className="reference-eyebrow">Come hungry</p><h2>Make tonight a Heera Chargha night.</h2><Link className="reference-button" href="/order">Order now</Link></section></main></PageShell>;
 }

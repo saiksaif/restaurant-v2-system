@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DealGrid } from "../components/DealGrid";
 import { MenuCartSummary } from "../components/MenuCartSummary";
 import { MenuGrid } from "../components/MenuGrid";
 import { MenuSectionTabs } from "../components/MenuSectionTabs";
 import { PageShell } from "../components/SiteChrome";
-import { getDeals, getMenu } from "../lib/api";
-import { BranchSelector } from "../components/BranchSelector";
+import { getBranches, getDeals, getMenu } from "../lib/api";
+import { BranchGate } from "../components/BranchGate";
 import { DEFAULT_OG_IMAGE } from "../lib/seo";
 
 const menuDescription = "Browse Heera Chargha chargha, sajji, BBQ, karahi, rice, sides, drinks, deals, and delivery-ready meals.";
@@ -26,11 +27,28 @@ function sectionId(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "section";
 }
 
-export default async function MenuPage({ searchParams }: { searchParams?: Promise<{ branch?: string }> }) {
-  const branch = (await searchParams)?.branch;
-  const [deals, menu] = await Promise.all([getDeals(branch), getMenu(branch)]);
-  const grouped = new Map<string, typeof menu>();
-  menu.forEach((item) => {
+export default async function MenuPage({ searchParams }: { searchParams?: Promise<{ branch?: string; q?: string }> }) {
+  const params = await searchParams;
+  const branch = params?.branch;
+  const query = String(params?.q || "").trim().toLowerCase();
+
+  if (!branch) {
+    return (
+      <PageShell>
+        <main className="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6">
+          <header className="menu-page-heading mb-8 max-w-3xl"><p className="home-eyebrow-dark">Order online</p><h1>Choose your branch first.</h1><p>Menus, prices, deals, and availability differ by branch. Select a kitchen to continue.</p></header>
+          <BranchGate />
+        </main>
+      </PageShell>
+    );
+  }
+
+  const [deals, menu, branches] = await Promise.all([getDeals(branch), getMenu(branch), getBranches()]);
+  const selectedBranch = branches.find((item) => item.slug === branch);
+  const filteredDeals = query ? deals.filter((deal) => `${deal.name} ${deal.description || ""}`.toLowerCase().includes(query)) : deals;
+  const filteredMenu = query ? menu.filter((item) => `${item.name} ${item.category_name || ""} ${item.sub_category_name || ""} ${item.online_description || ""}`.toLowerCase().includes(query)) : menu;
+  const grouped = new Map<string, typeof filteredMenu>();
+  filteredMenu.forEach((item) => {
     const category = item.category_name || "House menu";
     grouped.set(category, [...(grouped.get(category) || []), item]);
   });
@@ -50,14 +68,12 @@ export default async function MenuPage({ searchParams }: { searchParams?: Promis
   return (
     <PageShell>
       <main className="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6">
-        <header className="mb-8 max-w-3xl">
-          <p className="text-sm font-semibold uppercase text-red-700">Order online</p>
-          <h1 className="mt-2 text-4xl font-semibold">Menu</h1>
-          <p className="mt-3 leading-7 text-stone-600">
-            Browse the full online menu, then add value meals, burgers, chicken, sides, and drinks to your cart before checkout.
-          </p>
+        <header className="menu-page-heading mb-8">
+          <div><p className="home-eyebrow-dark">Order online</p><h1>{selectedBranch?.name || "Heera Chargha menu"}</h1><p>{selectedBranch?.address || "Choose from the branch menu and order for delivery or pickup."}</p></div>
+          <div className="menu-branch-actions"><span>{selectedBranch?.ordering_enabled ? "Online ordering available" : "Ordering unavailable"}</span><Link href="/?changeBranch=1">Change branch</Link></div>
         </header>
-        {!branch ? <BranchSelector /> : null}
+
+        <form className="menu-search" action="/menu" method="get"><input aria-label="Search menu" name="q" defaultValue={params?.q || ""} placeholder="Search chargha, karahi, BBQ, rice…" /><input type="hidden" name="branch" value={branch} /><button type="submit">Search</button></form>
 
         <MenuSectionTabs sections={sections} />
 
@@ -68,7 +84,7 @@ export default async function MenuPage({ searchParams }: { searchParams?: Promis
                 <p className="text-sm font-semibold uppercase text-red-700">Deals</p>
                 <h2 className="mt-1 text-2xl font-black text-stone-950">Deals</h2>
               </div>
-              <DealGrid deals={deals} />
+              <DealGrid deals={filteredDeals} />
             </section>
 
             {[...grouped.entries()].map(([category, items]) => {
@@ -100,7 +116,7 @@ export default async function MenuPage({ searchParams }: { searchParams?: Promis
                 </section>
               );
             })}
-            {!menu.length ? <MenuGrid items={[]} /> : null}
+            {!filteredMenu.length ? <MenuGrid items={[]} /> : null}
           </div>
           <MenuCartSummary />
         </div>

@@ -100,6 +100,7 @@ export type PublicSiteConfig = {
   logoUrl: string;
   loginBackgroundImageUrl: string;
   currencySymbol: string;
+  websiteDealsEnabled: boolean;
   delivery: {
     center: { latitude: number; longitude: number } | null;
     radiusKm: number;
@@ -199,7 +200,8 @@ export async function publicApi<T>(path: string, init?: RequestInit): Promise<T>
   headers.set("Content-Type", "application/json");
   if (typeof window !== "undefined") {
     const branch = window.localStorage.getItem("public_branch_slug");
-    if (branch) headers.set("X-Branch-Slug", branch);
+    const isNearestBranchLookup = path.startsWith("/api/public/branches/nearest");
+    if (branch && !isNearestBranchLookup) headers.set("X-Branch-Slug", branch);
   }
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     ...init,

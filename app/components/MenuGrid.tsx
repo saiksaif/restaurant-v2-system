@@ -14,24 +14,24 @@ export function MenuGrid({ items, limit }: { items: MenuItem[]; limit?: number }
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {visible.map((item) => (
-        <article className="overflow-hidden rounded-md border border-stone-200 bg-white shadow-sm" key={item.id}>
-          <div className="aspect-[4/3] bg-stone-200">
+        <article className="product-card" key={item.id}>
+          <div className="product-card-image">
             <OptimizedImage alt={item.name} className="h-full w-full object-cover" src={productImageUrl(item.online_image_url)} width={720} height={540} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
           </div>
-          <div className="grid gap-3 p-4">
+          <div className="product-card-body">
             <div>
-              <div className="text-xs font-semibold uppercase text-red-700">{item.sub_category_name || item.category_name || "House menu"}</div>
-              <h3 className="mt-1 text-lg font-semibold">{item.name}</h3>
-              <p className="mt-2 min-h-10 text-sm leading-6 text-stone-600">
+              <div className="reference-eyebrow">{item.sub_category_name || item.category_name || "House menu"}</div>
+              <h3>{item.name}</h3>
+              <p>
                 {item.online_description || "Freshly prepared and packed for delivery."}
               </p>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold">{money(item.discounted_sale_price || item.sale_price)}</div>
-                {Number(item.discount_percent || 0) > 0 ? <div className="text-xs text-stone-400 line-through">{money(item.sale_price)}</div> : null}
+            <div className="product-card-footer">
+              <div className="product-card-price">
+                {money(item.discounted_sale_price || item.sale_price)}
+                {Number(item.discount_percent || 0) > 0 ? <del>{money(item.sale_price)}</del> : null}
               </div>
-              <AddToCartButton item={item} type="product" className="rounded-full bg-stone-950 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">
+              <AddToCartButton item={item} type="product" className="add-button">
                 Add
               </AddToCartButton>
             </div>

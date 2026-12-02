@@ -19,9 +19,9 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
-    apple: "/favicon.ico",
+    icon: "/heera-chargha-favicon.png",
+    shortcut: "/heera-chargha-favicon.png",
+    apple: "/heera-chargha-favicon.png",
   },
   openGraph: {
     type: "website",

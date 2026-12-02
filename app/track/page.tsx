@@ -50,19 +50,19 @@ function TrackContent() {
   const activeIndex = order ? steps.indexOf(order.status) : -1;
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-12 sm:px-6 md:grid-cols-[360px_1fr]">
+    <main className="track-page reference-section">
       <section>
-        <p className="text-sm font-semibold uppercase text-red-700">Track order</p>
-        <h1 className="mt-2 text-4xl font-semibold">Check order status</h1>
-        <form className="mt-6 grid gap-3 rounded-md border border-stone-200 bg-white p-4" onSubmit={submit}>
+        <p className="reference-eyebrow">Track order</p>
+        <h1 className="about-title">Know where your order is.</h1>
+        <form className="track-form" onSubmit={submit}>
           <input className="rounded-md border border-stone-200 px-3 py-2" required placeholder="Order code" value={code} onChange={(event) => setCode(event.target.value)} />
           <input className="rounded-md border border-stone-200 px-3 py-2" required placeholder="Phone number" value={phone} onChange={(event) => setPhone(event.target.value)} />
-          <button className="rounded-full bg-stone-950 px-5 py-3 font-semibold text-white" disabled={busy}>{busy ? "Checking..." : "Track order"}</button>
+          <button className="reference-button" disabled={busy}>{busy ? "Checking..." : "Track order"}</button>
         </form>
         {error ? <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div> : null}
       </section>
 
-      <section className="rounded-md border border-stone-200 bg-white p-5">
+      <section className="track-result">
         {order ? (
           <div>
             <div className="flex items-start justify-between gap-4">
