@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@plugin "daisyui";
+@import "./themes/light.css";
+@import "./themes/dark.css";
+@import "./themes/cupcake.css";
+@import "./themes/bumblebee.css";
+@import "./themes/corporate.css";
+@import "./themes/retro.css";
+@import "./themes/valentine.css";
+@import "./themes/pastel.css";
+@import "./themes/halloween.css";
+@import "./themes/coffee.css";
+@import "./themes/caramellatte.css";
+
+@layer base {
+  html {
+    font-family: var(--app-font-family, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  }
+
+  body {
+    font-size: 14px;
+    background: var(--color-base-200);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  .form-control {
+    gap: 0.25rem;
+  }
+
+  .card-body {
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .table :where(th, td) {
+    padding-block: 0.45rem;
+  }
+
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-base-content) 24%, transparent) transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+    border-radius: 999px;
+  }
+
+  .sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-base-content) 32%, transparent);
+  }
+
+  @media (max-width: 639px) {
+    .modal-action {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .modal-action .btn {
+      width: 100%;
+    }
+
+    .card-body {
+      padding: 0.875rem;
+    }
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise-in {
+  animation: rise-in 160ms ease-out both;
+}
+
+input, select, textarea, button {
+  outline: none;
+}
+
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
