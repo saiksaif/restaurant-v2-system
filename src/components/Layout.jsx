@@ -1,8 +1,10 @@
 import {
+  IconArrowRight,
   IconAdjustments,
   IconBuildingStore,
   IconCash,
   IconChartBar,
+  IconCheck,
   IconCreditCardRefund,
   IconHistory,
   IconLayoutDashboard,
@@ -23,7 +25,7 @@ import {
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../context/AppContext";
-import { hasPermission } from "../lib/permissions";
+import { hasPermission, isFullAccess } from "../lib/permissions";
 import { api, uploadUserImage, productImageSrc } from "../lib/api";
 import { Modal } from "./Modal";
 import { LoadingButton } from "./LoadingButton";
@@ -45,6 +47,8 @@ const nav = [
   { path: "/reports", permission: "reports", label: "Reports", hint: "Insights", icon: IconChartBar, tone: "warning" },
   { path: "/settings", permission: "settings", label: "Settings", hint: "System", icon: IconSettings, tone: "neutral" }
 ];
+
+const branchOnlyPaths = new Set(["/pos", "/products", "/orders", "/tables", "/cash"]);
 
 const navToneClasses = {
   primary: {
@@ -148,8 +152,16 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const hasConcreteBranch = Boolean(localStorage.getItem("pos_branch_id"));
-  const allowedNav = nav.filter((item) => hasPermission(user, item.permission) && (item.path !== "/pos" || hasConcreteBranch));
+  const [branchToOpen, setBranchToOpen] = useState("");
+  const selectedBranchId = localStorage.getItem("pos_branch_id") || "";
+  const hasConcreteBranch = Boolean(selectedBranchId && selectedBranchId !== "all");
+  const allBranchesSelected = isFullAccess(user) && !hasConcreteBranch;
+  const dealsSectionAvailable = hasConcreteBranch && data.settings?.website_deals_enabled !== "false";
+  const allowedNav = nav.filter((item) =>
+    hasPermission(user, item.permission) &&
+    (item.path !== "/pos" || hasConcreteBranch || isFullAccess(user)) &&
+    (item.path !== "/deals" || dealsSectionAvailable),
+  );
   const mobileNav = allowedNav.filter((item) => !item.mobileHidden);
   const activePage = allowedNav.find((item) => item.path === location.pathname) || allowedNav[0] || nav[0];
   const openRegister = Boolean(data.session);
@@ -161,6 +173,19 @@ export function Layout() {
   const [branches, setBranches] = useState([]);
   const [branchLoading, setBranchLoading] = useState(false);
 
+  const branchSelectionRequired = allBranchesSelected && branchOnlyPaths.has(location.pathname);
+
+  useEffect(() => {
+    if (location.pathname === "/deals" && !dealsSectionAvailable) {
+      navigate("/", { replace: true });
+    }
+  }, [dealsSectionAvailable, location.pathname, navigate]);
+
+  useEffect(() => {
+    const activeBranches = branches.filter((branch) => branch.is_active);
+    setBranchToOpen(activeBranches.length === 1 ? String(activeBranches[0].id) : "");
+  }, [allBranchesSelected, branches, location.pathname]);
+
   useEffect(() => {
     setBranchLoading(true);
     api("/api/branch-context", { method: "GET" }).then((result) => { const next = result.branches || []; setBranches(next); if (user.role !== "Admin" && next.length) { const current = Number(localStorage.getItem("pos_branch_id")); const allowed = next.some((branch) => Number(branch.id) === current); if (!allowed) localStorage.setItem("pos_branch_id", String(next[0].id)); } else if (user.role !== "Admin") localStorage.removeItem("pos_branch_id"); }).catch(() => {}).finally(() => setBranchLoading(false));
@@ -171,6 +196,12 @@ export function Layout() {
     const value = event.target.value;
     if (value === "all") localStorage.removeItem("pos_branch_id");
     else localStorage.setItem("pos_branch_id", value);
+    window.location.reload();
+  }
+
+  function continueWithBranch() {
+    if (!branchToOpen || !branches.some((branch) => branch.is_active && String(branch.id) === String(branchToOpen))) return;
+    localStorage.setItem("pos_branch_id", String(branchToOpen));
     window.location.reload();
   }
 
@@ -256,7 +287,7 @@ export function Layout() {
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              {branches.length > 1 ? <label className="hidden items-center gap-2 md:flex"><span className="text-xs text-base-content/55">Branch</span><select className="select select-bordered select-sm max-w-44" value={localStorage.getItem("pos_branch_id") || (user.role === "Admin" ? "all" : String(branches[0]?.id || ""))} onChange={switchBranch} disabled={branchLoading}><option value="all">All branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label> : null}
+              {branches.length > 1 ? <label className="hidden items-center gap-2 md:flex"><span className="text-xs text-base-content/55">Branch</span><select className="select select-bordered select-sm max-w-44" value={localStorage.getItem("pos_branch_id") || (isFullAccess(user) ? "all" : String(branches[0]?.id || ""))} onChange={switchBranch} disabled={branchLoading}>{isFullAccess(user) ? <option value="all">All branches</option> : null}{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label> : null}
               <div
                 className={`hidden items-center gap-2 rounded-md border px-3 py-1.5 text-xs shadow-sm md:inline-flex ${
                   onlineOrdersEnabled
@@ -299,7 +330,75 @@ export function Layout() {
 
         <div className="w-full p-2.5 sm:p-3 lg:p-5">
           <div className="min-w-0 animate-rise-in">
-            <Outlet />
+            {branchSelectionRequired ? (
+              <section className="mx-auto max-w-5xl py-2 sm:py-5">
+                <header className="mb-6 max-w-2xl sm:mb-8">
+                  <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Choose a branch</h1>
+                  <p className="mt-2 text-sm leading-6 text-base-content/65 sm:text-base">Select the kitchen you want to work with. We’ll open <span className="font-semibold text-base-content">{activePage.label}</span> for that branch.</p>
+                </header>
+
+                {branchLoading ? (
+                  <div className="flex min-h-48 items-center justify-center gap-3 rounded-xl border border-base-300 bg-base-100 text-sm text-base-content/60">
+                    <span className="loading loading-spinner loading-sm text-primary" aria-hidden="true" />
+                    Loading branches
+                  </div>
+                ) : branches.some((branch) => branch.is_active) ? (
+                  <fieldset className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+                    <legend className="sr-only">Choose a branch for {activePage.label}</legend>
+                    {branches.filter((branch) => branch.is_active).map((branch, index) => {
+                      const isSelected = String(branch.id) === String(branchToOpen);
+                      const branchIdentity = `${branch.name || ""} ${branch.slug || ""}`;
+                      const branchImage = /temple[ -]?road|main[ -]?branch/i.test(branchIdentity)
+                        ? "/branch-main.png"
+                        : "/branch-second.png";
+                      return (
+                        <label
+                          className={`group block cursor-pointer overflow-hidden rounded-xl border bg-base-100 transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-within:ring-2 focus-within:ring-primary/35 ${isSelected ? "border-primary ring-1 ring-primary/25" : "border-base-300 hover:border-base-content/25"}`}
+                          key={branch.id}
+                        >
+                          <input
+                            aria-label={branch.name}
+                            className="sr-only"
+                            type="radio"
+                            name="branch-choice"
+                            value={String(branch.id)}
+                            checked={isSelected}
+                            onChange={() => setBranchToOpen(String(branch.id))}
+                          />
+                          <div className="h-36 overflow-hidden bg-base-200 sm:h-40">
+                            <img
+                              alt=""
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]"
+                              src={branchImage}
+                            />
+                          </div>
+                          <div className="flex items-start justify-between gap-4 p-4 sm:p-5">
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-base-content/50">Branch {String(index + 1).padStart(2, "0")}</span>
+                              <h2 className="mt-1 text-lg font-semibold leading-tight">{branch.name}</h2>
+                              <p className="mt-2 text-sm leading-5 text-base-content/60">{branch.address || "Address not configured"}</p>
+                            </div>
+                            <span className={`mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full border ${isSelected ? "border-primary bg-primary text-primary-content" : "border-base-300 bg-base-100 text-transparent"}`} aria-hidden="true">
+                              {isSelected ? <IconCheck size={14} stroke={2.5} /> : null}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                ) : (
+                  <div className="rounded-xl border border-error/25 bg-error/5 p-5 text-sm text-error">No active branches are available. Check the branch setup and try again.</div>
+                )}
+
+                <footer className="mt-5 flex flex-col-reverse gap-3 border-t border-base-300 pt-5 sm:mt-7 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-base-content/55">You can change your branch later.</p>
+                  <button className="btn btn-primary w-full gap-2 sm:w-auto" type="button" onClick={continueWithBranch} disabled={!branchToOpen || branchLoading}>
+                    Continue to {activePage.label}
+                    <IconArrowRight size={17} stroke={1.8} />
+                  </button>
+                </footer>
+              </section>
+            ) : <Outlet />}
           </div>
         </div>
       </main>

@@ -489,6 +489,10 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   const [auditPage, setAuditPage] = useState(1);
   const [auditPageSize, setAuditPageSize] = useState("20");
   const [branches, setBranches] = useState([]);
+  const [branchSettings, setBranchSettings] = useState({});
+  const [branchSettingsLoading, setBranchSettingsLoading] = useState(false);
+  const [branchSettingsError, setBranchSettingsError] = useState("");
+  const activeBranchScope = localStorage.getItem("pos_branch_id") || "all";
   const [brandingBranchId, setBrandingBranchId] = useState(() => {
     const branchId = localStorage.getItem("pos_branch_id") || "";
     return branchId === "all" ? "" : branchId;
@@ -518,6 +522,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   const [assetUploading, setAssetUploading] = useState("");
   const canManageUsers = isFullAccess(user);
   const canEditSettings = canEdit(user, "settings");
+  const isAllBranches = canManageUsers && activeBranchScope === "all";
   const emptyPermissionMap = () =>
     Object.fromEntries(
       PAGE_PERMISSIONS.map((permission) => [
@@ -567,6 +572,29 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   }, [tab, canManageUsers, canEditSettings]);
 
   useEffect(() => {
+    if (tab !== "overview" || !isAllBranches || !branches.length) return;
+    let cancelled = false;
+    setBranchSettingsLoading(true);
+    setBranchSettingsError("");
+    Promise.all(
+      branches.filter((branch) => branch.is_active).map(async (branch) => {
+        const result = await api(`/api/bootstrap?branch_id=${encodeURIComponent(branch.id)}`, { method: "GET" });
+        return [String(branch.id), result.settings || {}];
+      }),
+    )
+      .then((entries) => {
+        if (!cancelled) setBranchSettings(Object.fromEntries(entries));
+      })
+      .catch((err) => {
+        if (!cancelled) setBranchSettingsError(err.message || "Unable to load branch settings.");
+      })
+      .finally(() => {
+        if (!cancelled) setBranchSettingsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [tab, isAllBranches, branches]);
+
+  useEffect(() => {
     if (!brandingBranchId && branches.length) {
       setBrandingBranchId(String(branches[0].id));
     }
@@ -584,6 +612,10 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
 
   async function saveSettings(event) {
     event.preventDefault();
+    if (isAllBranches) {
+      flash("Select a specific branch before changing settings.", true);
+      return;
+    }
     try {
       setData(
         await request("/api/settings", {
@@ -597,6 +629,13 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     } catch (err) {
       flash(err.message, true);
     }
+  }
+
+  function switchSettingsBranch(event) {
+    const branchId = event.target.value;
+    if (branchId === "all") localStorage.removeItem("pos_branch_id");
+    else localStorage.setItem("pos_branch_id", branchId);
+    window.location.reload();
   }
 
   async function uploadSettingImage(event, key, uploader, label) {
@@ -877,19 +916,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     <div className="grid gap-2 rounded-box border border-base-300 p-3">
       {key === "login_background_image_url" ? (
         <div className="grid gap-1">
-          <span className="text-xs font-medium text-base-content/60">Apply to branch</span>
-          <select
-            className="select select-bordered select-sm w-full"
-            value={brandingBranchId}
-            onChange={(event) => setBrandingBranchId(event.target.value)}
-          >
-            <option value="">Global default</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
+          <span className="text-xs font-medium text-base-content/60">Branch</span>
+          <span className="text-sm font-semibold">{branches.find((branch) => String(branch.id) === String(brandingBranchId))?.name || "Select a branch"}</span>
         </div>
       ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -944,7 +972,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
       </div>
       <div className="text-xs leading-5 text-base-content/55">
         {key === "login_background_image_url" && brandingBranchId
-          ? "This branch image is saved separately and appears after selecting this branch at login."
+          ? "This branch image is saved separately and appears after selecting this branch at login. Images are resized and compressed before upload."
           : "Use PNG or WebP, 720x720 max, 400KB or smaller."}
       </div>
     </div>
@@ -1062,6 +1090,15 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
               </button>
             ) : null}
           </div>
+          {tab === "overview" && branches.length > 1 ? (
+            <label className="form-control w-full sm:w-auto">
+              <span className="label-text text-xs">Settings scope</span>
+              <select className="select select-bordered select-sm" value={activeBranchScope} onChange={switchSettingsBranch}>
+                {canManageUsers ? <option value="all">All branches · view only</option> : null}
+                {branches.filter((branch) => branch.is_active).map((branch) => <option key={branch.id} value={String(branch.id)}>{branch.name}</option>)}
+              </select>
+            </label>
+          ) : null}
           {tab === "users" ? (
             <button className="btn btn-primary btn-sm" onClick={openNewUser}>
               New user
@@ -1080,7 +1117,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
             >
               Refresh
             </LoadingButton>
-          ) : canEditSettings ? (
+          ) : canEditSettings && !isAllBranches ? (
             <button
               className="btn btn-primary btn-sm"
               onClick={() => setModal(true)}
@@ -1091,7 +1128,43 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
         </div>
       </div>
 
-      {tab === "overview" ? (
+      {tab === "overview" ? (isAllBranches ? (
+        <section className="space-y-4">
+          <div className="rounded-box border border-info/25 bg-info/5 p-4">
+            <h2 className="font-semibold">All branches · read only</h2>
+            <p className="mt-1 text-sm text-base-content/65">Review each branch’s settings here. To make a change, select that branch from the Branch menu above.</p>
+          </div>
+          {branchSettingsLoading ? <div className="rounded-box border border-base-300 bg-base-100 p-5 text-sm text-base-content/55">Loading branch settings…</div> : null}
+          {branchSettingsError ? <div className="alert alert-error">{branchSettingsError}</div> : null}
+          {!branchSettingsLoading && !branchSettingsError ? (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {branches.filter((branch) => branch.is_active).map((branch) => {
+                const branchValues = branchSettings[String(branch.id)];
+                return (
+                  <section className="rounded-box border border-base-300 bg-base-100" key={branch.id}>
+                    <div className="border-b border-base-300 px-4 py-3">
+                      <h3 className="font-semibold">{branch.name}</h3>
+                      <p className="text-xs text-base-content/55">Read only · select this branch to edit its settings</p>
+                    </div>
+                    {branchValues ? (
+                      <div className="max-h-[32rem] overflow-auto p-4">
+                        <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+                          {Object.entries(branchValues).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => (
+                            <div className="min-w-0" key={key}>
+                              <dt className="text-xs font-medium uppercase tracking-wide text-base-content/45">{key.replaceAll("_", " ")}</dt>
+                              <dd className="mt-1 break-words text-sm font-semibold">{String(value ?? "") || "Not set"}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    ) : <div className="p-4 text-sm text-base-content/55">Settings are not available for this branch.</div>}
+                  </section>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      ) : (
         <div className="grid gap-4">
           {settingGroup(
             "Restaurant",
@@ -1228,12 +1301,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 ),
               )}
               {settingItem(
-                "Restaurant window",
-                `${time12h(data.settings.restaurant_open_time, "12:00")} - ${time12h(data.settings.restaurant_close_time, "05:00")} Pakistan time`,
-              )}
-              {settingItem(
-                "Online-order window",
-                `${time12h(data.settings.online_order_start_time, "18:00")} - ${time12h(data.settings.online_order_end_time, "04:00")} Pakistan time`,
+                "Ordering hours",
+                `Same as restaurant: ${time12h(data.settings.restaurant_open_time, "12:00")} - ${time12h(data.settings.restaurant_close_time, "05:00")} Pakistan time`,
               )}
               {settingItem(
                 "Timezone",
@@ -1294,7 +1363,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
             </>,
           )}
         </div>
-      ) : tab === "users" ? (
+      )) : tab === "users" ? (
         <section className="card border border-base-300 bg-base-100">
           <div className="card-body">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1799,6 +1868,9 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
               <h3 className="text-sm font-semibold text-base-content/70">
                 Online Ordering
               </h3>
+              <p className="text-xs leading-5 text-base-content/55">
+                Website orders follow the restaurant opening and closing times above.
+              </p>
               <div className="grid gap-3 md:grid-cols-2">
                 {selectField("online_orders_enabled", "Allow online orders", [
                   { value: "true", label: "Yes" },
@@ -1821,8 +1893,6 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 {selectField("online_order_timezone", "Timezone", [
                   { value: "Asia/Karachi", label: "Pakistan Standard Time" },
                 ])}
-                {field("online_order_start_time", "Start time", "time")}
-                {field("online_order_end_time", "End time", "time")}
               </div>
             </section>
             <section className="grid gap-3">
@@ -2178,6 +2248,9 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 }
               />
             </label>
+            <p className="text-xs leading-5 text-base-content/55 md:col-span-2">
+              These coordinates set this branch’s website map pin and delivery origin. Use the coordinates for this branch only.
+            </p>
             <label className="form-control">
               <span className="label-text">Delivery radius (km)</span>
               <input

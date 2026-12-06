@@ -148,4 +148,3 @@ backend/data/*.db-*
 backups/*.db
 config.bat
 
-.env

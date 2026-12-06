@@ -97,11 +97,39 @@ export function uploadBrandLogo(blob) {
   return uploadBrandAsset("/api/uploads/brand-logo", blob, "brand-logo");
 }
 
-export function uploadLoginBackground(blob, branchId = "") {
+async function processLoginBackground(file) {
+  if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Choose a JPG, PNG, or WebP image.");
+  }
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 720 / bitmap.width, 720 / bitmap.height);
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close?.();
+    throw new Error("Unable to process this image.");
+  }
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+
+  for (const quality of [0.86, 0.78, 0.7, 0.62, 0.54, 0.46, 0.38, 0.3]) {
+    const compressed = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+    if (compressed?.type === "image/webp" && compressed.size <= 400 * 1024) return compressed;
+  }
+  throw new Error("Image could not be compressed below 400KB. Choose a smaller image.");
+}
+
+export async function uploadLoginBackground(file, branchId = "") {
+  const blob = await processLoginBackground(file);
   const form = new FormData();
-  const ext = blob.type === "image/png" ? "png" : "webp";
-  form.append("image", blob, `login-background.${ext}`);
+  form.append("image", blob, "login-background.webp");
   if (branchId) form.append("branch_id", String(branchId));
-  return fetch(`${backendOrigin()}/api/uploads/login-background`, { method: "POST", credentials: "include", body: form })
-    .then(async (res) => { const json = await res.json(); if (!json.ok) throw new Error(json.error); return json.result; });
+  const response = await fetch(`${backendOrigin()}/api/uploads/login-background`, { method: "POST", credentials: "include", body: form });
+  const json = await response.json();
+  if (!json.ok) throw new Error(json.error);
+  return json.result;
 }
