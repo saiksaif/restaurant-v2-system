@@ -530,7 +530,9 @@ export function App() {
       path: "/socket.io",
       transports: ["polling", "websocket"],
       reconnection: true,
-      timeout: 5000
+      timeout: 5000,
+      withCredentials: true,
+      auth: { branchId: localStorage.getItem("pos_branch_id") || "" }
     });
     const markOnline = () => setSocketOnline(true);
     const markOffline = () => setSocketOnline(false);
@@ -680,7 +682,7 @@ export function App() {
             <Route path="reports" element={<PermissionRoute permission="reports"><ReportsRoute /></PermissionRoute>} />
             <Route path="tables" element={<PermissionRoute permission="tables"><TablesRoute /></PermissionRoute>} />
             <Route path="orders" element={<PermissionRoute permission="orders"><OrdersRoute /></PermissionRoute>} />
-            <Route path="settings" element={<PermissionRoute permission="settings"><SettingsRoute /></PermissionRoute>} />
+            <Route path="settings/*" element={<PermissionRoute permission="settings"><SettingsRoute /></PermissionRoute>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
