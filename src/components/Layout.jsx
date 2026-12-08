@@ -48,7 +48,10 @@ const nav = [
   { path: "/settings", permission: "settings", label: "Settings", hint: "System", icon: IconSettings, tone: "neutral" }
 ];
 
-const branchOnlyPaths = new Set(["/pos", "/products", "/orders", "/tables", "/cash"]);
+const branchOnlyPaths = new Set([
+  "/pos", "/products", "/deals", "/inventory", "/cash", "/sales",
+  "/returns", "/purchases", "/accounts", "/tables", "/orders", "/reports",
+]);
 
 const navToneClasses = {
   primary: {
@@ -159,11 +162,13 @@ export function Layout() {
   const dealsSectionAvailable = hasConcreteBranch && data.settings?.website_deals_enabled !== "false";
   const allowedNav = nav.filter((item) =>
     hasPermission(user, item.permission) &&
-    (item.path !== "/pos" || hasConcreteBranch || isFullAccess(user)) &&
+    !(allBranchesSelected && branchOnlyPaths.has(item.path)) &&
     (item.path !== "/deals" || dealsSectionAvailable),
   );
   const mobileNav = allowedNav.filter((item) => !item.mobileHidden);
-  const activePage = allowedNav.find((item) => item.path === location.pathname) || allowedNav[0] || nav[0];
+  const activePage = nav.find((item) => hasPermission(user, item.permission) && (
+    item.path === location.pathname || (item.path === "/settings" && location.pathname.startsWith("/settings/"))
+  )) || allowedNav[0] || nav[0];
   const openRegister = Boolean(data.session);
   const onlineOrdersEnabled = data.settings?.online_orders_enabled !== "false";
   const onlineOrderWindow = `${time12h(data.settings?.restaurant_open_time, "12:00")} - ${time12h(data.settings?.restaurant_close_time, "05:00")} Pakistan time`;
@@ -176,10 +181,10 @@ export function Layout() {
   const branchSelectionRequired = allBranchesSelected && branchOnlyPaths.has(location.pathname);
 
   useEffect(() => {
-    if (location.pathname === "/deals" && !dealsSectionAvailable) {
+    if (location.pathname === "/deals" && hasConcreteBranch && !dealsSectionAvailable) {
       navigate("/", { replace: true });
     }
-  }, [dealsSectionAvailable, location.pathname, navigate]);
+  }, [dealsSectionAvailable, hasConcreteBranch, location.pathname, navigate]);
 
   useEffect(() => {
     const activeBranches = branches.filter((branch) => branch.is_active);
@@ -259,13 +264,13 @@ export function Layout() {
           <img src={"/logo.jpeg"} alt="Heera Chargha logo" className="h-24 w-auto rounded-box object-contain" />
         </div>
 
-        <div className="mb-2 hidden shrink-0 rounded-box border border-base-300 bg-base-200/60 p-2 lg:block">
+        {!allBranchesSelected ? <div className="mb-2 hidden shrink-0 rounded-box border border-base-300 bg-base-200/60 p-2 lg:block">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-base-content/60">Register</span>
             <span className={`badge badge-sm ${openRegister ? "badge-success" : "badge-neutral"}`}>{openRegister ? "Open" : "Closed"}</span>
           </div>
           <div className="mt-1 text-base font-semibold">{openRegister ? formatRs(data.session.expected_cash) : formatRs(0)}</div>
-        </div>
+        </div> : null}
 
         <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pr-1">
           <ul className="menu gap-1 p-0 lg:w-full">
@@ -288,7 +293,7 @@ export function Layout() {
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               {branches.length > 1 ? <label className="hidden items-center gap-2 md:flex"><span className="text-xs text-base-content/55">Branch</span><select className="select select-bordered select-sm max-w-44" value={localStorage.getItem("pos_branch_id") || (isFullAccess(user) ? "all" : String(branches[0]?.id || ""))} onChange={switchBranch} disabled={branchLoading}>{isFullAccess(user) ? <option value="all">All branches</option> : null}{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label> : null}
-              <div
+              {!allBranchesSelected ? <div
                 className={`hidden items-center gap-2 rounded-md border px-3 py-1.5 text-xs shadow-sm md:inline-flex ${
                   onlineOrdersEnabled
                     ? "border-success/25 bg-success/10 text-success"
@@ -299,8 +304,8 @@ export function Layout() {
                 <span className={`h-2 w-2 rounded-full ${onlineOrdersEnabled ? "bg-success" : "bg-error"}`} />
                 <span className="font-semibold">{onlineOrdersEnabled ? "Online orders on" : "Online orders off"}</span>
                 <span className="hidden text-base-content/50 xl:inline">{onlineOrderWindow}</span>
-              </div>
-              <span className={`badge hidden sm:inline-flex ${openRegister ? "badge-success" : "badge-outline"}`}>{openRegister ? `Register ${formatRs(data.session.expected_cash)}` : "Register closed"}</span>
+              </div> : null}
+              {!allBranchesSelected ? <span className={`badge hidden sm:inline-flex ${openRegister ? "badge-success" : "badge-outline"}`}>{openRegister ? `Register ${formatRs(data.session.expected_cash)}` : "Register closed"}</span> : null}
               <span
                 className={`hidden min-w-[120px] items-center justify-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold shadow-sm sm:inline-flex ${
                   socketOnline ? "bg-success text-success-content" : "bg-error text-error-content"
@@ -413,20 +418,20 @@ export function Layout() {
                 <div className="text-xs text-base-content/55">Mobile navigation</div>
               </div>
             </div>
-            <div className="mb-3 flex items-center gap-2 text-xs text-base-content/60">
+            {!allBranchesSelected ? <div className="mb-3 flex items-center gap-2 text-xs text-base-content/60">
               <span className={`h-2 w-2 rounded-full ${openRegister ? "bg-success" : "bg-base-content/30"}`} />
               <span>Register {openRegister ? `open · ${formatRs(data.session.expected_cash)}` : "closed"}</span>
-            </div>
-            <div className="mb-3 flex items-center gap-2 rounded-box border border-base-300 bg-base-200/60 p-2 text-xs">
+            </div> : null}
+            {!allBranchesSelected ? <div className="mb-3 flex items-center gap-2 rounded-box border border-base-300 bg-base-200/60 p-2 text-xs">
               <span className={`h-2 w-2 rounded-full ${onlineOrdersEnabled ? "bg-success" : "bg-error"}`} />
               <span className="font-semibold">{onlineOrdersEnabled ? "Online orders on" : "Online orders off"}</span>
               <span className="text-base-content/55">{onlineOrderWindow}</span>
-            </div>
+            </div> : null}
             <ul className="divide-y divide-base-300 border-y border-base-300">
               {mobileNav.map((item) => <NavItem item={item} key={item.path} onClick={() => setMobileMenuOpen(false)} variant="mobile" />)}
             </ul>
             <div className="mt-3 text-xs leading-5 text-base-content/55">
-              Checkout is optimized for desktop and remains available from the desktop sidebar or direct URL.
+              Choose a branch to open branch-specific operations.
             </div>
           </div>
         </div>

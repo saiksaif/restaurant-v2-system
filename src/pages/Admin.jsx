@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { IconEdit, IconPlus, IconTrash } from "@tabler/icons-react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Table } from "../components/Table";
 import { Modal } from "../components/Modal";
 import { LoadingButton } from "../components/LoadingButton";
@@ -33,6 +34,31 @@ import {
   permissionsLabel,
 } from "../lib/permissions";
 import { formatPakistanDateTime } from "../lib/dateTime";
+
+const settingsTabs = [
+  { id: "restaurant", label: "Restaurant", group: "Restaurant" },
+  { id: "branding", label: "Branding", group: "Branding" },
+  { id: "hours", label: "Hours", group: "Restaurant hours" },
+  { id: "delivery", label: "Delivery", group: "Delivery" },
+  { id: "website", label: "Website", group: "Online Ordering" },
+  { id: "discounts", label: "Discounts", group: "Menu Discount" },
+  { id: "taxes", label: "Taxes & Receipt", group: "Taxes And Receipt" },
+  { id: "users", label: "Users" },
+  { id: "branches", label: "Branches" },
+  { id: "audit", label: "Audit logs" },
+];
+
+const settingsValueKeys = {
+  restaurant: ["restaurant_name", "restaurant_phone", "restaurant_address", "restaurant_website", "restaurant_email", "restaurant_tax_number", "currency_symbol", "theme", "font_family"],
+  branding: ["restaurant_logo_url", "login_background_image_url", "favicon_url"],
+  hours: ["restaurant_open_time", "restaurant_close_time"],
+  delivery: ["restaurant_latitude", "restaurant_longitude", "delivery_radius_km", "delivery_max_duration_minutes", "delivery_fee_per_km", "delivery_minimum_fee", "route_api_url"],
+  website: ["online_orders_enabled", "website_deals_enabled", "online_order_timezone"],
+  discounts: ["menu_wide_discount_enabled", "menu_wide_discount_percent", "menu_wide_discount_website_only"],
+  taxes: ["tax_enabled", "cash_tax_percent", "card_tax_percent", "receipt_footer", "allow_negative_stock"],
+};
+
+const settingsConfigTabs = new Set(Object.keys(settingsValueKeys));
 
 export function Accounts({
   data,
@@ -468,8 +494,11 @@ export function Reports({ request, flash, currencySymbol, isActionPending }) {
 
 export function Settings({ data, request, flash, setData, isActionPending }) {
   const { user, setUser } = useAppContext();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [settings, setSettings] = useState(data.settings);
-  const [tab, setTab] = useState("overview");
+  const routeTab = location.pathname.split("/")[2] || "restaurant";
+  const tab = settingsTabs.some((item) => item.id === routeTab) ? routeTab : "restaurant";
   const [modal, setModal] = useState(false);
   const [usersState, setUsersState] = useState({
     users: [],
@@ -523,6 +552,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   const canManageUsers = isFullAccess(user);
   const canEditSettings = canEdit(user, "settings");
   const isAllBranches = canManageUsers && activeBranchScope === "all";
+  const isConfigTab = settingsConfigTabs.has(tab);
   const emptyPermissionMap = () =>
     Object.fromEntries(
       PAGE_PERMISSIONS.map((permission) => [
@@ -546,8 +576,22 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   const [userForm, setUserForm] = useState(emptyUserForm);
 
   useEffect(() => {
+    if (!location.pathname.startsWith("/settings/") || !settingsTabs.some((item) => item.id === routeTab)) {
+      navigate("/settings/restaurant", { replace: true });
+      return;
+    }
+    if (["users", "branches", "audit"].includes(routeTab) && !canManageUsers) {
+      navigate("/settings/restaurant", { replace: true });
+    }
+  }, [canManageUsers, location.pathname, navigate, routeTab]);
+
+  useEffect(() => {
     setSettings(data.settings);
   }, [data.settings]);
+
+  useEffect(() => {
+    setModal(false);
+  }, [tab]);
 
   useEffect(() => {
     if (tab !== "users" || !canManageUsers) return;
@@ -560,7 +604,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   }, [tab, canManageUsers, auditPage, auditPageSize]);
 
   useEffect(() => {
-    const shouldLoadSettingsBranches = tab === "overview" && canEditSettings;
+    const shouldLoadSettingsBranches = isConfigTab && canEditSettings;
     const shouldLoadManagementBranches =
       (tab === "users" || tab === "branches") && canManageUsers;
     if (!shouldLoadSettingsBranches && !shouldLoadManagementBranches) return;
@@ -569,10 +613,10 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     api(branchEndpoint, { method: "GET" })
       .then((result) => setBranches(result.branches || []))
       .catch((err) => flash(err.message, true));
-  }, [tab, canManageUsers, canEditSettings]);
+  }, [tab, canManageUsers, canEditSettings, isConfigTab]);
 
   useEffect(() => {
-    if (tab !== "overview" || !isAllBranches || !branches.length) return;
+    if (!isConfigTab || !isAllBranches || !branches.length) return;
     let cancelled = false;
     setBranchSettingsLoading(true);
     setBranchSettingsError("");
@@ -592,7 +636,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
         if (!cancelled) setBranchSettingsLoading(false);
       });
     return () => { cancelled = true; };
-  }, [tab, isAllBranches, branches]);
+  }, [tab, isConfigTab, isAllBranches, branches]);
 
   useEffect(() => {
     if (!brandingBranchId && branches.length) {
@@ -1054,43 +1098,20 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     <div className="space-y-4">
       <div className="card border border-base-300 bg-base-100">
         <div className="card-body flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" className="tabs tabs-border">
-            <button
-              role="tab"
-              className={`tab ${tab === "overview" ? "tab-active" : ""}`}
-              onClick={() => setTab("overview")}
-            >
-              Overview
-            </button>
-            {canManageUsers ? (
-              <button
-                role="tab"
-                className={`tab ${tab === "users" ? "tab-active" : ""}`}
-                onClick={() => setTab("users")}
+          <nav aria-label="Settings sections" className="tabs tabs-border max-w-full overflow-x-auto">
+            {settingsTabs.filter((item) => item.group || canManageUsers).map((item) => (
+              <NavLink
+                end
+                key={item.id}
+                to={`/settings/${item.id}`}
+                aria-current={tab === item.id ? "page" : undefined}
+                className={`tab whitespace-nowrap ${tab === item.id ? "tab-active" : ""}`}
               >
-                Users
-              </button>
-            ) : null}
-            {canManageUsers ? (
-              <button
-                role="tab"
-                className={`tab ${tab === "branches" ? "tab-active" : ""}`}
-                onClick={() => setTab("branches")}
-              >
-                Branches
-              </button>
-            ) : null}
-            {canManageUsers ? (
-              <button
-                role="tab"
-                className={`tab ${tab === "audit" ? "tab-active" : ""}`}
-                onClick={() => setTab("audit")}
-              >
-                Audit logs
-              </button>
-            ) : null}
-          </div>
-          {tab === "overview" && branches.length > 1 ? (
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          {isConfigTab && branches.length > 1 ? (
             <label className="form-control w-full sm:w-auto">
               <span className="label-text text-xs">Settings scope</span>
               <select className="select select-bordered select-sm" value={activeBranchScope} onChange={switchSettingsBranch}>
@@ -1117,18 +1138,18 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
             >
               Refresh
             </LoadingButton>
-          ) : canEditSettings && !isAllBranches ? (
+          ) : isConfigTab && canEditSettings && !isAllBranches ? (
             <button
               className="btn btn-primary btn-sm"
               onClick={() => setModal(true)}
             >
-              Edit settings
+              Edit {settingsTabs.find((item) => item.id === tab)?.label || "settings"}
             </button>
           ) : null}
         </div>
       </div>
 
-      {tab === "overview" ? (isAllBranches ? (
+      {isConfigTab ? (isAllBranches ? (
         <section className="space-y-4">
           <div className="rounded-box border border-info/25 bg-info/5 p-4">
             <h2 className="font-semibold">All branches · read only</h2>
@@ -1149,7 +1170,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                     {branchValues ? (
                       <div className="max-h-[32rem] overflow-auto p-4">
                         <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
-                          {Object.entries(branchValues).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => (
+                          {Object.entries(branchValues).filter(([key]) => (settingsValueKeys[tab] || []).includes(key)).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => (
                             <div className="min-w-0" key={key}>
                               <dt className="text-xs font-medium uppercase tracking-wide text-base-content/45">{key.replaceAll("_", " ")}</dt>
                               <dd className="mt-1 break-words text-sm font-semibold">{String(value ?? "") || "Not set"}</dd>
@@ -1166,7 +1187,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
         </section>
       ) : (
         <div className="grid gap-4">
-          {settingGroup(
+          {tab === "restaurant" ? settingGroup(
             "Restaurant",
             <>
               {settingItem(
@@ -1213,8 +1234,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 ),
               )}
             </>,
-          )}
-          {settingGroup(
+          ) : null}
+          {tab === "branding" ? settingGroup(
             "Branding",
             <>
               {imagePreview(
@@ -1235,8 +1256,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 "/heera-chargha-favicon.png",
               )}
             </>,
-          )}
-          {settingGroup(
+          ) : null}
+          {tab === "hours" ? settingGroup(
             "Restaurant hours",
             <>
               {settingItem(
@@ -1252,8 +1273,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 `Starts at ${time12h(data.settings.restaurant_open_time, "12:00")}`,
               )}
             </>,
-          )}
-          {settingGroup(
+          ) : null}
+          {tab === "delivery" ? settingGroup(
             "Delivery",
             <>
               {settingItem("Restaurant coordinates", coordinateText())}
@@ -1280,8 +1301,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 settingText(data.settings.route_api_url),
               )}
             </>,
-          )}
-          {settingGroup(
+          ) : null}
+          {tab === "website" ? settingGroup(
             "Online Ordering",
             <>
               {settingItem(
@@ -1311,8 +1332,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   : settingText(data.settings.online_order_timezone),
               )}
             </>,
-          )}
-          {settingGroup(
+          ) : null}
+          {tab === "discounts" ? settingGroup(
             "Menu Discount",
             <>
               {settingItem(
@@ -1336,8 +1357,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 ),
               )}
             </>,
-          )}
-          {settingGroup(
+          ) : null}
+          {tab === "taxes" ? settingGroup(
             "Taxes And Receipt",
             <>
               {settingItem(
@@ -1361,7 +1382,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 yesNo(data.settings.allow_negative_stock, "Allowed", "Blocked"),
               )}
             </>,
-          )}
+          ) : null}
         </div>
       )) : tab === "users" ? (
         <section className="card border border-base-300 bg-base-100">
@@ -1742,13 +1763,13 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
 
       <Modal
         open={modal}
-        title="Edit restaurant settings"
+        title={`Edit ${settingsTabs.find((item) => item.id === tab)?.label || "settings"} settings`}
         onClose={() => setModal(false)}
         size="max-w-2xl"
       >
         <form className="grid gap-3" onSubmit={saveSettings}>
           <div className="card-body gap-5">
-            <section className="grid gap-3">
+            {tab === "restaurant" ? <section className="grid gap-3">
               <h3 className="text-sm font-semibold text-base-content/70">
                 Restaurant
               </h3>
@@ -1796,8 +1817,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   </select>
                 </label>
               </div>
-            </section>
-            <section className="grid gap-3">
+            </section> : null}
+            {tab === "branding" ? <section className="grid gap-3">
               <h3 className="text-sm font-semibold text-base-content/70">
                 Branding
               </h3>
@@ -1808,8 +1829,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 uploadLoginBackground,
               )}
               {imageField("favicon_url", "Favicon", uploadBrandLogo)}
-            </section>
-            <section className="grid gap-3">
+            </section> : null}
+            {tab === "delivery" ? <section className="grid gap-3">
               <h3 className="text-sm font-semibold text-base-content/70">
                 Delivery
               </h3>
@@ -1834,8 +1855,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 )}
                 {field("route_api_url", "Route API URL")}
               </div>
-            </section>
-            <section className="grid gap-3">
+            </section> : null}
+            {tab === "hours" ? <section className="grid gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-base-content/70">
                   Restaurant hours
@@ -1863,8 +1884,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   helper="A cross-midnight close time is supported."
                 />
               </div>
-            </section>
-            <section className="grid gap-3">
+            </section> : null}
+            {tab === "website" ? <section className="grid gap-3">
               <h3 className="text-sm font-semibold text-base-content/70">
                 Online Ordering
               </h3>
@@ -1894,8 +1915,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   { value: "Asia/Karachi", label: "Pakistan Standard Time" },
                 ])}
               </div>
-            </section>
-            <section className="grid gap-3">
+            </section> : null}
+            {tab === "discounts" ? <section className="grid gap-3">
               <h3 className="text-sm font-semibold text-base-content/70">
                 Menu Discount
               </h3>
@@ -1922,8 +1943,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   ],
                 )}
               </div>
-            </section>
-            <section className="grid gap-3">
+            </section> : null}
+            {tab === "taxes" ? <section className="grid gap-3">
               <h3 className="text-sm font-semibold text-base-content/70">
                 Taxes And Receipt
               </h3>
@@ -1940,7 +1961,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   { value: "true", label: "Yes" },
                 ])}
               </div>
-            </section>
+            </section> : null}
             <div className="modal-action">
               <button
                 className="btn btn-ghost"
