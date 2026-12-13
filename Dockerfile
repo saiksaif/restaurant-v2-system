@@ -16,8 +16,8 @@ RUN npm run build
 
 ENV NODE_ENV=production
 ENV POS_FRONTEND_HOST=0.0.0.0
-ENV POS_FRONTEND_PORT=3000
+ENV POS_FRONTEND_PORT=4829
 
-EXPOSE 3000
+EXPOSE 4829
 
 CMD ["node", "scripts/serve-frontend.js"]
