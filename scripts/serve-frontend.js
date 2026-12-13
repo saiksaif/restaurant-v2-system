@@ -30,7 +30,7 @@ function send(res, status, body, headers = {}) {
 function resolveFile(urlPath) {
   const pathname = decodeURIComponent(new URL(urlPath, `http://${host}:${port}`).pathname);
   const requested = pathname === "/" ? path.join(dist, "index.html") : path.join(dist, pathname);
-  if (!requested.startsWith(dist)) return null;
+  if (!requested.startsWith(dist + path.sep)) return null;
   if (fs.existsSync(requested) && fs.statSync(requested).isFile()) return requested;
   if (!path.extname(pathname)) return path.join(dist, "index.html");
   return null;
@@ -42,13 +42,23 @@ if (!fs.existsSync(path.join(dist, "index.html"))) {
 }
 
 http.createServer((req, res) => {
-  const file = resolveFile(req.url || "/");
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return send(res, 405, "Method not allowed", { Allow: "GET, HEAD" });
+  }
+  let file;
+  try {
+    file = resolveFile(req.url || "/");
+  } catch (error) {
+    if (!(error instanceof URIError || error instanceof TypeError)) throw error;
+    return send(res, 400, "Bad request");
+  }
   if (!file || !fs.existsSync(file)) return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" });
   const ext = path.extname(file);
   res.writeHead(200, {
     "Content-Type": types[ext] || "application/octet-stream",
-    "Cache-Control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable"
+    "Cache-Control": file.startsWith(path.join(dist, "assets") + path.sep) ? "public, max-age=31536000, immutable" : "no-cache"
   });
+  if (req.method === "HEAD") return res.end();
   return fs.createReadStream(file).pipe(res);
 }).listen(port, host, () => {
   console.log(`Restaurant POS frontend running at http://${host}:${port}`);
