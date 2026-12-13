@@ -29,7 +29,7 @@ if (!/^https?:\/\//.test(process.env.VITE_API_BASE_URL || "")) {
   errors.push("VITE_API_BASE_URL must be an absolute HTTP(S) URL");
 }
 
-for (const file of ["ecosystem.config.cjs", ".node-version", ".nvmrc", ".env.example"]) {
+for (const file of ["Dockerfile", ".node-version", ".nvmrc", ".env.example"]) {
   if (!fs.existsSync(path.join(root, file))) errors.push(`Missing required file: ${file}`);
 }
 
