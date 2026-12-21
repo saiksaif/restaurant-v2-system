@@ -188,7 +188,9 @@ export function Products({ data, request, flash, setData, formatRs, isActionPend
       .filter((component) => component.product_id === Number(id))
       .map((component) => ({ component_product_id: String(component.component_product_id), quantity: String(component.quantity) }));
     try {
-      const details = await request(`/api/products/${id}`, null, "GET", `products:details:${id}`);
+      const branchId = selected?.branch_id || localStorage.getItem("pos_branch_id") || "";
+      const branchQuery = branchId ? `?branch_id=${encodeURIComponent(branchId)}` : "";
+      const details = await request(`/api/products/${id}${branchQuery}`, null, "GET", `products:details:${id}`);
       selected = details.product || selected;
       components = (details.components || details.productComponents || components)
         .map((component) => ({ component_product_id: String(component.component_product_id), quantity: String(component.quantity) }));

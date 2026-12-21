@@ -527,6 +527,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     return branchId === "all" ? "" : branchId;
   });
   const [branchBackgroundUrl, setBranchBackgroundUrl] = useState("");
+  const [branchBackgroundDirty, setBranchBackgroundDirty] = useState(false);
   const [branchModal, setBranchModal] = useState(false);
   const [branchForm, setBranchForm] = useState({
     name: "",
@@ -647,11 +648,20 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   useEffect(() => {
     if (!brandingBranchId) {
       setBranchBackgroundUrl("");
+      setBranchBackgroundDirty(false);
       return;
     }
+    let cancelled = false;
     api(`/api/public/site-config?branch_id=${encodeURIComponent(brandingBranchId)}`, { method: "GET" })
-      .then((result) => setBranchBackgroundUrl(result.loginBackgroundImageUrl || ""))
-      .catch(() => setBranchBackgroundUrl(""));
+      .then((result) => {
+        if (cancelled) return;
+        setBranchBackgroundUrl(result.loginBackgroundImageUrl || "");
+        setBranchBackgroundDirty(false);
+      })
+      .catch(() => {
+        if (!cancelled) setBranchBackgroundUrl("");
+      });
+    return () => { cancelled = true; };
   }, [brandingBranchId]);
 
   async function saveSettings(event) {
@@ -710,7 +720,22 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
       setAssetUploading("branch_login_background");
       const result = await uploadLoginBackground(file, brandingBranchId);
       setBranchBackgroundUrl(result.image_url || "");
+      setBranchBackgroundDirty(false);
       flash("Branch login background uploaded.");
+    } catch (err) {
+      flash(err.message, true);
+    } finally {
+      setAssetUploading("");
+    }
+  }
+
+  async function saveBranchBackground() {
+    if (!brandingBranchId || !branchBackgroundDirty) return;
+    try {
+      setAssetUploading("branch_login_background");
+      await request("/api/settings", { login_background_image_url: branchBackgroundUrl });
+      setBranchBackgroundDirty(false);
+      flash("Branch login background saved.");
     } catch (err) {
       flash(err.message, true);
     } finally {
@@ -993,7 +1018,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
             }
             onChange={(event) =>
               key === "login_background_image_url" && brandingBranchId
-                ? setBranchBackgroundUrl(event.target.value)
+                ? (setBranchBackgroundUrl(event.target.value), setBranchBackgroundDirty(true))
                 : setSettings({ ...settings, [key]: event.target.value })
             }
           />
@@ -1014,6 +1039,9 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
           />
         </label>
       </div>
+      {key === "login_background_image_url" && brandingBranchId && branchBackgroundDirty ? (
+        <button className="btn btn-primary btn-sm justify-self-end" type="button" disabled={Boolean(assetUploading)} onClick={saveBranchBackground}>Save branch background</button>
+      ) : null}
       <div className="text-xs leading-5 text-base-content/55">
         {key === "login_background_image_url" && brandingBranchId
           ? "This branch image is saved separately and appears after selecting this branch at login. Images are resized and compressed before upload."
