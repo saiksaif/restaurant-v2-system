@@ -63,10 +63,13 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [openNoteProductId, setOpenNoteProductId] = useState(null);
   const [editingOrder, setEditingOrder] = useState(null);
+  const [settlingOrder, setSettlingOrder] = useState(null);
   const [customerForm, setCustomerForm] = useState({ name: "", phone: "", address: "" });
   const catalogRequestRef = useRef(0);
   const searchInputRef = useRef(null);
   const amountInputRef = useRef(null);
+  const dealsEnabled = data.settings?.website_deals_enabled !== "false";
+  const stockRequired = data.settings?.stock_required !== "false";
   const productRows = data.products || [];
   const customerRows = data.customers || [];
   const menuWideDiscountPercent = data.settings?.menu_wide_discount_enabled === "false" || data.settings?.menu_wide_discount_website_only === "true" ? 0 : Math.min(100, Math.max(0, Number(data.settings?.menu_wide_discount_percent || 0)));
@@ -78,12 +81,17 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
   const isStockCategory = (product) => [product.category_name, product.parent_category_name].some((name) => String(name || "").trim().toLowerCase() === "stock");
   const catalogProducts = productRows.filter((product) => {
     if (!product.is_active) return false;
-    if (catalogTab === "all") return hasFrontStock(product) || hasWarehouseStock(product);
+    if (catalogTab === "all") return !stockRequired || hasFrontStock(product) || hasWarehouseStock(product);
     if (catalogTab !== "products") return true;
     if (isStockCategory(product)) return false;
+    if (!stockRequired) return true;
     if (includeWarehouse) return hasFrontStock(product) || hasWarehouseStock(product);
     return hasFrontStock(product);
   });
+
+  useEffect(() => {
+    if (!dealsEnabled && catalogTab === "deals") setCatalogTab("products");
+  }, [catalogTab, dealsEnabled]);
   const productSearchGroups = catalogProducts.reduce((groups, p) => {
     if (!p.is_active) return groups;
     if (!query) {
@@ -119,10 +127,11 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
   const taxable = Math.max(0, subtotal - itemDiscount - billDiscountCents);
   const tax = calculateTax(data.settings, taxable, paymentMethod);
   const grand = Math.max(0, taxable + tax);
-  const defaultReceivedAmount = integerAmountDisplay(Math.ceil(grand / 100));
+  const checkoutGrand = settlingOrder ? Number(settlingOrder.balance_amount || settlingOrder.grand_total || grand) : grand;
+  const defaultReceivedAmount = integerAmountDisplay(Math.ceil(checkoutGrand / 100));
   const amountReceivedValue = integerAmountDisplay(amountReceived || defaultReceivedAmount);
   const received = cents(amountReceivedValue);
-  const cashPaymentShort = orderType !== "dine_in" && paymentMethod === "cash" && received < grand;
+  const cashPaymentShort = (orderType !== "dine_in" && paymentMethod === "cash" || Boolean(settlingOrder)) && received < checkoutGrand;
   const activeDineInOrders = [...(data.openTableOrders || []), ...(data.nonTableDineInOrders || [])];
   const sellableLocations = (data.stockLocations || []).filter((location) => Number(location.is_sellable) !== 0);
   const defaultSaleLocation = sellableLocations.find((location) => location.code === (orderType === "delivery" ? "dispatch" : "front")) || sellableLocations[0];
@@ -131,7 +140,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
   useEffect(() => {
     const saleId = location?.state?.editSaleId;
     if (!saleId || String(editingOrder?.id || "") === String(saleId)) return;
-    loadOrderForEdit(saleId);
+    loadOrderForEdit(saleId, { settle: String(location?.state?.settleActiveOrderId || "") === String(saleId) });
   }, [location?.state?.editSaleId]);
 
   useEffect(() => {
@@ -239,7 +248,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
       if (showReceipt || showCalculator || showCustomerModal) return;
       const nextTab = {
         F10: "products",
-        F11: "deals",
+        ...(dealsEnabled ? { F11: "deals" } : {}),
         F12: "all"
       }[event.key];
       if (!nextTab) return;
@@ -249,7 +258,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
 
     window.addEventListener("keydown", handleCatalogShortcut);
     return () => window.removeEventListener("keydown", handleCatalogShortcut);
-  }, [showReceipt, showCalculator, showCustomerModal]);
+  }, [showReceipt, showCalculator, showCustomerModal, dealsEnabled]);
 
   function focusSearchInput() {
     window.requestAnimationFrame(() => {
@@ -314,7 +323,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
     return activeDineInOrders.find((order) => String(order.id) === String(saleId));
   }
 
-  async function loadOrderForEdit(saleId) {
+  async function loadOrderForEdit(saleId, { settle = false } = {}) {
     try {
       const result = await request(`/api/receipt?id=${saleId}`, null, "GET", `pos:edit-load:${saleId}`);
       const sale = result.receiptData?.sale;
@@ -332,6 +341,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
         breakdown: item.breakdown || []
       }));
       setEditingOrder(sale);
+      setSettlingOrder(settle ? sale : null);
       setCart(nextCart);
       setSaleType(sale.sale_type || "retail");
       setOrderType("dine_in");
@@ -342,18 +352,25 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
       setOrderLabel(sale.order_label || "");
       setBillDiscount(formatMinorAmount(sale.bill_discount || 0));
       setBillNote(sale.note || "");
+      if (settle) {
+        setPaymentMethod(settleMethod);
+        setAmountReceived(integerAmountDisplay(Math.ceil(Number(sale.balance_amount || sale.grand_total || 0) / 100)));
+      }
       setReceipt(null);
       setShowReceipt(false);
-      flash(`Editing ${sale.invoice_no}.`);
-      if (navigate) navigate("/pos", { replace: true, state: { editSaleId: sale.id } });
+      flash(settle ? `Bill ${sale.invoice_no} loaded. Enter the amount received to settle it.` : `Editing ${sale.invoice_no}.`);
+      if (navigate) navigate("/pos", { replace: true, state: { editSaleId: sale.id, ...(settle ? { settleActiveOrderId: sale.id } : {}) } });
+      return true;
     } catch (err) {
       flash(err.message, true);
       if (navigate) navigate("/pos", { replace: true, state: {} });
+      return false;
     }
   }
 
   function cancelEdit() {
     setEditingOrder(null);
+    setSettlingOrder(null);
     setCart([]);
     setTableId("");
     setOrderLabel("");
@@ -424,6 +441,22 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
 
   async function saveSale() {
     try {
+      if (settlingOrder) {
+        const result = await request("/api/table-order/settle", {
+          sale_id: settlingOrder.id,
+          method: paymentMethod,
+          amount: received || checkoutGrand
+        }, "POST", `pos:settle:${settlingOrder.id}`);
+        setReceipt({ text: result.receipt?.text || "", data: result.receiptData });
+        setShowReceipt(true);
+        setCart([]);
+        setEditingOrder(null);
+        setSettlingOrder(null);
+        setBillNote("");
+        if (navigate) navigate("/pos", { replace: true, state: {} });
+        flash("Table bill settled. Receipt ready to print.");
+        return result;
+      }
       const updating = Boolean(editingOrder);
       const deferred = orderType === "dine_in";
       const amount = paymentMethod === "cash" ? received : grand;
@@ -507,19 +540,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
   }
 
   async function settleOrder(order) {
-    try {
-      const result = await request("/api/table-order/settle", {
-        sale_id: order.id,
-        method: settleMethod,
-        amount: order.balance_amount || order.grand_total
-      }, "POST", `pos:settle:${order.id}`);
-      setReceipt({ text: result.receipt?.text || "", data: result.receiptData });
-      setShowReceipt(true);
-      flash("Table bill settled.");
-      request.replaceData(result);
-    } catch (err) {
-      flash(err.message, true);
-    }
+    await loadOrderForEdit(order.id, { settle: true });
   }
 
   async function editActiveOrder(order) {
@@ -546,7 +567,8 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
     return (
       <button
         type="button"
-        className={`card relative h-28 cursor-pointer overflow-hidden border text-left transition-colors hover:border-primary ${imageUrl ? "border-base-300 text-white shadow-sm" : "border-base-300 bg-base-100 hover:bg-base-200/50"}`}
+        disabled={Boolean(settlingOrder)}
+        className={`card relative h-28 cursor-pointer overflow-hidden border text-left transition-colors hover:border-primary disabled:cursor-default disabled:opacity-60 ${imageUrl ? "border-base-300 text-white shadow-sm" : "border-base-300 bg-base-100 hover:bg-base-200/50"}`}
         key={product.id}
         onClick={() => addToCart(product)}
       >
@@ -589,7 +611,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
   ];
   const catalogTabOptions = [
     { value: "products", label: "Products", shortcut: "Shift + F10" },
-    { value: "deals", label: "Deals", shortcut: "Shift + F11" },
+    ...(dealsEnabled ? [{ value: "deals", label: "Deals", shortcut: "Shift + F11" }] : []),
     { value: "all", label: "All Items", shortcut: "Shift + F12" }
   ];
   const shortcutKey = (shortcut) => String(shortcut || "").replace(/^Shift \+ /, "");
@@ -697,15 +719,15 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="card-title text-base"><IconShoppingCart size={18} stroke={1.8} />Cart</h2>
             <div className="join">
-              <button className="group relative btn btn-neutral btn-sm join-item" type="button" onClick={clearCart}>
+              <button className="group relative btn btn-neutral btn-sm join-item" type="button" disabled={Boolean(settlingOrder)} onClick={clearCart}>
                 Clear
                 {controlTooltip("Clear", "Shift + 6", "bottom", false)}
               </button>
-              <button className="group relative btn btn-secondary btn-sm join-item" type="button" onClick={incrementEveryCartItem}>
+              <button className="group relative btn btn-secondary btn-sm join-item" type="button" disabled={Boolean(settlingOrder)} onClick={incrementEveryCartItem}>
                 +1 each
                 {controlTooltip("+1 each", "Shift + 7", "bottom", false)}
               </button>
-              <button className="group relative btn btn-accent btn-sm join-item text-white hover:text-white" type="button" onClick={incrementLastCartItem}>
+              <button className="group relative btn btn-accent btn-sm join-item text-white hover:text-white" type="button" disabled={Boolean(settlingOrder)} onClick={incrementLastCartItem}>
                 +1 last
                 {controlTooltip("+1 last item", "Shift + 8", "bottom", false)}
               </button>
@@ -732,31 +754,31 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
                       </td>
                       <td>
                         <div className="join">
-                          <button className="btn btn-outline btn-xs join-item px-2" type="button" title="Decrease quantity" onClick={() => updateCartQuantity(index, item.quantity - 1)}><IconMinus size={13} stroke={2} /></button>
+                          <button className="btn btn-outline btn-xs join-item px-2" type="button" disabled={Boolean(settlingOrder)} title="Decrease quantity" onClick={() => updateCartQuantity(index, item.quantity - 1)}><IconMinus size={13} stroke={2} /></button>
                           <div className="grid h-6 min-w-9 place-items-center border-y border-base-300 px-2 text-sm font-semibold">{item.quantity}</div>
-                          <button className="btn btn-outline btn-xs join-item px-2" type="button" title="Increase quantity" onClick={() => updateCartQuantity(index, item.quantity + 1)}><IconPlus size={13} stroke={2} /></button>
+                          <button className="btn btn-outline btn-xs join-item px-2" type="button" disabled={Boolean(settlingOrder)} title="Increase quantity" onClick={() => updateCartQuantity(index, item.quantity + 1)}><IconPlus size={13} stroke={2} /></button>
                         </div>
                       </td>
-                      <td><input className="input input-bordered input-sm w-24" type="text" inputMode="decimal" value={formatMinorAmount(item.price)} onChange={(event) => setCart(cart.map((row, idx) => {
+                      <td><input className="input input-bordered input-sm w-24" type="text" disabled={Boolean(settlingOrder)} inputMode="decimal" value={formatMinorAmount(item.price)} onChange={(event) => setCart(cart.map((row, idx) => {
                         if (idx !== index) return row;
                         const price = cents(event.target.value);
                         const source = row.type === "deal" ? null : productRows.find((p) => p.id === row.product_id);
                         const unitDiscount = Math.round(price * Number(source?.discount_percent || 0) / 100);
                         return { ...row, price, discount: unitDiscount * row.quantity };
                       }))} /></td>
-                      <td><input className="input input-bordered input-sm w-20" type="text" inputMode="decimal" value={formatMinorAmount(item.discount)} onChange={(event) => setCart(cart.map((row, idx) => idx === index ? { ...row, discount: cents(event.target.value) } : row))} /></td>
+                      <td><input className="input input-bordered input-sm w-20" type="text" disabled={Boolean(settlingOrder)} inputMode="decimal" value={formatMinorAmount(item.discount)} onChange={(event) => setCart(cart.map((row, idx) => idx === index ? { ...row, discount: cents(event.target.value) } : row))} /></td>
                       <td className="font-semibold">{formatRs(item.price * item.quantity - item.discount)}</td>
                       <td>
                         <div className="flex justify-end gap-1">
                           <button className={`btn btn-xs px-2 ${openNoteProductId === `${item.type || "product"}-${item.deal_id || item.product_id}` || item.note ? "btn-secondary" : "btn-outline"}`} type="button" title="Item note" onClick={() => setOpenNoteProductId(openNoteProductId === `${item.type || "product"}-${item.deal_id || item.product_id}` ? null : `${item.type || "product"}-${item.deal_id || item.product_id}`)}><IconNote size={14} stroke={1.8} /></button>
-                          <button className="btn btn-error btn-xs px-2" type="button" title="Remove item" onClick={() => { setCart(cart.filter((_, idx) => idx !== index)); }}><IconTrash size={14} stroke={1.8} /></button>
+                          <button className="btn btn-error btn-xs px-2" type="button" disabled={Boolean(settlingOrder)} title="Remove item" onClick={() => { setCart(cart.filter((_, idx) => idx !== index)); }}><IconTrash size={14} stroke={1.8} /></button>
                         </div>
                       </td>
                     </tr>
                     {openNoteProductId === `${item.type || "product"}-${item.deal_id || item.product_id}` ? (
                       <tr>
                         <td colSpan={6} className="bg-base-100">
-                          <textarea className="textarea textarea-bordered textarea-sm min-h-14 w-full" value={item.note || ""} onChange={(event) => setCart(cart.map((row, idx) => idx === index ? { ...row, note: event.target.value } : row))} placeholder="Item note (e.g. no onions)" />
+                          <textarea className="textarea textarea-bordered textarea-sm min-h-14 w-full" value={item.note || ""} disabled={Boolean(settlingOrder)} onChange={(event) => setCart(cart.map((row, idx) => idx === index ? { ...row, note: event.target.value } : row))} placeholder="Item note (e.g. no onions)" />
                         </td>
                       </tr>
                     ) : null}
@@ -778,8 +800,8 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
               <div className="label-text mb-1">Sale type</div>
               <div className="join w-full">
                 {saleTypeOptions.map(({ value, label, shortcut, Icon }) => (
-                  <label key={value} className={`group relative btn btn-sm join-item flex-1 ${saleType === value ? "btn-primary" : "btn-outline"}`}>
-                    <input className="hidden" type="radio" name="sale_type" aria-label={`${label} (${shortcut})`} checked={saleType === value} onChange={() => reprice(value)} />
+              <label key={value} className={`group relative btn btn-sm join-item flex-1 ${saleType === value ? "btn-primary" : "btn-outline"}`}>
+                    <input className="hidden" type="radio" name="sale_type" aria-label={`${label} (${shortcut})`} checked={saleType === value} disabled={Boolean(settlingOrder)} onChange={() => reprice(value)} />
                     <Icon size={17} stroke={1.8} />
                     {controlTooltip(label, shortcut)}
                   </label>
@@ -790,7 +812,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
               <div className="label-text mb-1">Order type</div>
               <div className="join w-full">
                 {orderTypeOptions.map(({ value, label, shortcut, Icon }) => {
-                  const disabled = Boolean(editingOrder) && value !== "dine_in";
+                  const disabled = Boolean(editingOrder) && value !== "dine_in" || Boolean(settlingOrder);
                   return (
                     <label key={value} className={`group relative btn btn-sm join-item flex-1 ${orderType === value ? "btn-primary" : "btn-outline"} ${disabled ? "btn-disabled" : ""}`}>
                       <input className="hidden" type="radio" name="order_type" aria-label={`${label} (${shortcut})`} checked={orderType === value} disabled={disabled} onChange={() => changeOrderType(value)} />
@@ -804,8 +826,8 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
             {orderType === "dine_in" ? (
               <div className="grid gap-2">
                 <div className="join w-full">
-                  <input className="btn btn-sm join-item flex-1" type="radio" name="dine_in_mode" aria-label="Table" checked={dineInMode === "table"} onChange={() => setDineInMode("table")} />
-                  <input className="btn btn-sm join-item flex-1" type="radio" name="dine_in_mode" aria-label="No table" checked={dineInMode === "no_table"} onChange={() => { setDineInMode("no_table"); setTableId(""); }} />
+                  <input className="btn btn-sm join-item flex-1" type="radio" name="dine_in_mode" aria-label="Table" checked={dineInMode === "table"} disabled={Boolean(settlingOrder)} onChange={() => setDineInMode("table")} />
+                  <input className="btn btn-sm join-item flex-1" type="radio" name="dine_in_mode" aria-label="No table" checked={dineInMode === "no_table"} disabled={Boolean(settlingOrder)} onChange={() => { setDineInMode("no_table"); setTableId(""); }} />
                 </div>
                 {dineInMode === "table" ? (
                   <div className="grid grid-cols-2 gap-1">
@@ -813,7 +835,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
                       const isCurrentEditTable = Boolean(editingOrder) && String(table.open_sale_id) === String(editingOrder.id);
                       const disabled = (Boolean(table.open_sale_id) && !isCurrentEditTable) || table.status !== "available";
                       return (
-                        <button type="button" key={table.id} disabled={disabled} onClick={() => setTableId(String(table.id))} className={`rounded-box border px-2 py-2 text-left text-sm ${String(table.id) === String(tableId) ? "border-primary bg-primary text-primary-content" : disabled ? "border-warning/50 bg-warning/10 text-base-content/60" : "border-success/50 bg-success/10"}`}>
+                        <button type="button" key={table.id} disabled={disabled || Boolean(settlingOrder)} onClick={() => setTableId(String(table.id))} className={`rounded-box border px-2 py-2 text-left text-sm ${String(table.id) === String(tableId) ? "border-primary bg-primary text-primary-content" : disabled ? "border-warning/50 bg-warning/10 text-base-content/60" : "border-success/50 bg-success/10"}`}>
                           <span className="block font-semibold">{table.name}</span>
                           <span className="text-xs">{isCurrentEditTable ? "Current order" : disabled ? "Unavailable" : "Free"}</span>
                         </button>
@@ -826,11 +848,11 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
               </div>
             ) : null}
             {sellableLocations.length ? <label className="form-control w-full"><span className="label-text">Stock source</span><select className="select select-bordered select-sm w-full" value={selectedStockLocationId} onChange={(event) => setStockLocationId(event.target.value)}>{sellableLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label> : null}
-            <div className="grid grid-cols-[1fr_auto] items-end gap-2"><label className="form-control w-full"><span className="label-text">Customer</span><select className="select select-bordered select-sm w-full" value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">Walk-in</option>{customerRows.map((c) => <option key={c.id} value={c.id}>{c.name} ({formatRs(c.balance)})</option>)}</select></label>{allowEdit ? <button className="btn btn-outline btn-sm" type="button" onClick={() => setShowCustomerModal(true)}>New</button> : null}</div>
-            <label className="form-control w-full"><span className="label-text">Bill discount</span><input className="input input-bordered input-sm w-full" type="text" inputMode="decimal" value={billDiscount} onChange={(event) => setBillDiscount(event.target.value)} onBlur={() => setBillDiscount(formatMinorAmount(cents(billDiscount)))} /></label>
-            <label className="form-control w-full"><span className="label-text">Bill note</span><textarea className="textarea textarea-bordered textarea-sm min-h-16 w-full" value={billNote} onChange={(event) => setBillNote(event.target.value)} placeholder="Printed on receipt" /></label>
-            {editingOrder ? <div className="rounded-box border border-secondary/40 bg-secondary/10 p-2 text-sm font-medium">Editing {editingOrder.invoice_no}. Update the active order when you finish.</div> : orderType === "dine_in" ? <div className="rounded-box border border-base-300 bg-base-200/60 p-2 text-sm font-medium">Dine-in orders are saved as active unpaid orders.</div> : null}
-            {orderType === "dine_in" ? null : <div>
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2"><label className="form-control w-full"><span className="label-text">Customer</span><select className="select select-bordered select-sm w-full" value={customerId} disabled={Boolean(settlingOrder)} onChange={(event) => setCustomerId(event.target.value)}><option value="">Walk-in</option>{customerRows.map((c) => <option key={c.id} value={c.id}>{c.name} ({formatRs(c.balance)})</option>)}</select></label>{allowEdit && !settlingOrder ? <button className="btn btn-outline btn-sm" type="button" onClick={() => setShowCustomerModal(true)}>New</button> : null}</div>
+            <label className="form-control w-full"><span className="label-text">Bill discount</span><input className="input input-bordered input-sm w-full" type="text" inputMode="decimal" value={billDiscount} disabled={Boolean(settlingOrder)} onChange={(event) => setBillDiscount(event.target.value)} onBlur={() => setBillDiscount(formatMinorAmount(cents(billDiscount)))} /></label>
+            <label className="form-control w-full"><span className="label-text">Bill note</span><textarea className="textarea textarea-bordered textarea-sm min-h-16 w-full" value={billNote} disabled={Boolean(settlingOrder)} onChange={(event) => setBillNote(event.target.value)} placeholder="Printed on receipt" /></label>
+            {settlingOrder ? <div className="rounded-box border border-primary/40 bg-primary/10 p-2 text-sm font-medium">Bill {settlingOrder.invoice_no} loaded for payment. Change received above the total will be recorded on the receipt.</div> : editingOrder ? <div className="rounded-box border border-secondary/40 bg-secondary/10 p-2 text-sm font-medium">Editing {editingOrder.invoice_no}. Update the active order when you finish.</div> : orderType === "dine_in" ? <div className="rounded-box border border-base-300 bg-base-200/60 p-2 text-sm font-medium">Dine-in orders are saved as active unpaid orders.</div> : null}
+            {orderType === "dine_in" && !settlingOrder ? null : <div>
               <div className="label-text mb-1">Payment method</div>
               <div className="grid grid-cols-3 gap-1">
                 {paymentMethodOptions.map(({ value, label, shortcut, Icon }) => (
@@ -842,7 +864,7 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
                 ))}
               </div>
             </div>}
-            {orderType !== "dine_in" ? (
+            {orderType !== "dine_in" || settlingOrder ? (
               <label className="form-control w-full">
                 <span className="label-text">Amount received</span>
                 <span className="tooltip tooltip-left relative w-full" data-tip="Shortcut: Shift + 2">
@@ -865,11 +887,11 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
                 <div className="grid gap-1">
                   {activeDineInOrders.map((order) => (
                     <div className="flex items-center justify-between gap-2 rounded-box bg-base-100 px-2 py-1 text-sm" key={order.id}>
-                      <div><strong>{order.table_name || order.order_label}</strong><span className="ml-2 text-base-content/55">{order.invoice_no}</span></div>
+                      <div className="min-w-0"><strong>{order.table_name || order.order_label}</strong><span className="ml-2 text-base-content/55">{order.invoice_no}</span>{Number(order.guest_left) ? <span className="ml-2 badge badge-success badge-xs">Table available</span> : null}{order.items?.length ? <div className="mt-1 max-w-72 truncate text-[11px] text-base-content/55" title={order.items.map((item) => `${item.quantity} × ${item.product_name}`).join(", ")}>{order.items.map((item) => `${item.quantity} × ${item.product_name}`).join(", ")}</div> : null}</div>
                       <div className="flex gap-1">
                         <LoadingButton className="btn btn-outline btn-xs" loading={isActionPending?.(`pos:receipt:${order.id}`)} loadingText="Loading" onClick={() => loadReceipt(order)}>Receipt</LoadingButton>
                         {allowEdit ? <LoadingButton className="btn btn-secondary btn-xs" loading={isActionPending?.(`pos:edit-load:${order.id}`)} loadingText="Loading" onClick={() => editActiveOrder(order)}><IconPencilPlus size={13} stroke={1.8} />Edit</LoadingButton> : null}
-                        {allowEdit ? <LoadingButton className="btn btn-primary btn-xs" loading={isActionPending?.(`pos:settle:${order.id}`)} loadingText="Settling" onClick={() => settleOrder(order)}>{formatRs(order.balance_amount || order.grand_total)}</LoadingButton> : null}
+                        {allowEdit ? <LoadingButton className="btn btn-primary btn-xs" loading={isActionPending?.(`pos:edit-load:${order.id}`)} loadingText="Loading" onClick={() => settleOrder(order)}>Load bill : {formatRs(order.balance_amount || order.grand_total)}</LoadingButton> : null}
                       </div>
                     </div>
                   ))}
@@ -885,18 +907,18 @@ export function Pos({ data, cart, setCart, request, flash, formatRs, receipt, se
             <div className="grid gap-x-5 gap-y-1 text-sm sm:grid-cols-3">
               <div><span className="text-base-content/55">Subtotal</span><strong className="ml-2">{formatRs(subtotal)}</strong></div>
               <div><span className="text-base-content/55">Total disc.</span><strong className="ml-2">{formatRs(itemDiscount + billDiscountCents)}</strong></div>
-              {orderType !== "dine_in" ? <div><span className="text-base-content/55">{paymentMethod === "cash" ? "Change" : "Remaining"}</span><strong className="ml-2">{formatRs(paymentMethod === "cash" ? Math.max(0, received - grand) : Math.max(0, grand - received))}</strong></div> : null}
+              {orderType !== "dine_in" || settlingOrder ? <div><span className="text-base-content/55">{paymentMethod === "cash" ? "Change" : "Remaining"}</span><strong className="ml-2">{formatRs(paymentMethod === "cash" ? Math.max(0, received - checkoutGrand) : Math.max(0, checkoutGrand - received))}</strong></div> : null}
             </div>
             <div className="flex items-center justify-between gap-4 lg:justify-end">
               <div className="text-right">
                 <div className="text-xs uppercase tracking-wide text-base-content/50">Total</div>
-                <div className="text-2xl font-semibold">{formatRs(grand)}</div>
+                <div className="text-2xl font-semibold">{formatRs(checkoutGrand)}</div>
               </div>
               {editingOrder ? <button className="btn btn-ghost min-w-24" type="button" onClick={cancelEdit}>Cancel</button> : null}
               {allowEdit ? (
                 <span className="group relative">
-                  <LoadingButton className="btn btn-primary min-w-36" disabled={!cart.length || cashPaymentShort || (orderType === "dine_in" && dineInMode === "table" && !tableId) || (orderType === "dine_in" && dineInMode === "no_table" && !orderLabel.trim())} loading={isActionPending?.("pos:save-sale")} loadingText={editingOrder ? "Updating" : orderType === "dine_in" ? "Saving" : "Saving"} onClick={saveCurrentSale}><IconReceipt size={16} stroke={1.8} />{editingOrder ? "Update active order" : orderType === "dine_in" ? "Save active order" : "Save & print"}</LoadingButton>
-                  {controlTooltip(editingOrder ? "Update active order" : orderType === "dine_in" ? "Save active order" : "Save & print", "Shift + 0")}
+                  <LoadingButton className="btn btn-primary min-w-36" disabled={!cart.length || cashPaymentShort || (!settlingOrder && orderType === "dine_in" && dineInMode === "table" && !tableId) || (!settlingOrder && orderType === "dine_in" && dineInMode === "no_table" && !orderLabel.trim())} loading={isActionPending?.("pos:save-sale")} loadingText={settlingOrder ? "Settling" : editingOrder ? "Updating" : orderType === "dine_in" ? "Saving" : "Saving"} onClick={saveCurrentSale}><IconReceipt size={16} stroke={1.8} />{settlingOrder ? "Settle & print" : editingOrder ? "Update active order" : orderType === "dine_in" ? "Save active order" : "Save & print"}</LoadingButton>
+                  {controlTooltip(settlingOrder ? "Settle & print" : editingOrder ? "Update active order" : orderType === "dine_in" ? "Save active order" : "Save & print", "Shift + 0")}
                 </span>
               ) : null}
             </div>

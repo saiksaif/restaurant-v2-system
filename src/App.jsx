@@ -24,6 +24,7 @@ import { Cash } from "./pages/Cash";
 import { Sales, Returns, Purchases } from "./pages/Transactions";
 import { Accounts, Reports, Settings } from "./pages/Admin";
 import { TablesPage } from "./pages/Tables";
+import { WaiterPage } from "./pages/Waiter";
 import { Orders } from "./pages/Orders";
 import { LoadingSkeleton } from "./components/LoadingSkeleton";
 import { AppContext, useAppContext } from "./context/AppContext";
@@ -243,8 +244,17 @@ function SettingsRoute() {
 function TablesRoute() {
   const { common, refreshTables } = useAppContext();
   const navigate = useNavigate();
-  useEffect(() => { refreshTables(); }, []);
+  useEffect(() => {
+    refreshTables();
+    const timer = window.setInterval(refreshTables, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
   return <TablesPage {...common} navigate={navigate} />;
+}
+
+function WaiterRoute() {
+  const { common } = useAppContext();
+  return <WaiterPage {...common} />;
 }
 
 function OrdersRoute() {
@@ -574,10 +584,71 @@ export function App() {
     socket.on("online_order_created", (order) => refreshOrders("online_order_created", order));
     socket.on("online_order_updated", (order) => refreshOrders("online_order_updated", order));
     socket.on("online_order_assigned", (order) => refreshOrders("online_order_assigned", order));
+    const playStaffAlert = () => {
+      try {
+        const context = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.frequency.value = 880;
+        gain.gain.value = 0.05;
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start();
+        oscillator.stop(context.currentTime + 0.2);
+      } catch {
+        // The browser may block audio until staff interacts with the page.
+      }
+    };
+    const refreshTableView = async () => {
+      try {
+        if (hasPermission(user, "tables")) mergeData(await api("/api/tables/overview", { method: "GET" }));
+        else if (hasPermission(user, "waiter")) mergeData(await api("/api/waiter/overview", { method: "GET" }));
+      } catch {
+        // The notification is still useful when a role cannot refresh table data.
+      }
+    };
+    const staffTableAlert = (eventName, detail = {}) => {
+      if (Number(detail.waiter_id) === Number(user.id)) return;
+      refreshTableView();
+      const tableName = detail.table_name || `Table ${detail.table_id || ""}`.trim();
+      const isBill = eventName === "table_bill_requested";
+      const isCreated = eventName === "table_order_created";
+      const isAvailable = eventName === "table_marked_available";
+      const text = isBill
+        ? `${tableName} requested the bill. Cashier attention needed.`
+        : isAvailable
+          ? `${tableName} is available for guests; its existing bill remains open.`
+        : isCreated
+          ? `New waiter order for ${tableName} sent to the kitchen.`
+          : `Waiter updated the order for ${tableName}.`;
+      const notificationId = `${eventName}:${detail.table_id}:${detail.sale_id || ""}`;
+      flash(text, false, {
+        id: notificationId,
+        persist: true,
+        duration: 0,
+        onClick: () => {
+          dismissToast(notificationId);
+          navigate(hasPermission(user, "tables") ? "/tables" : hasPermission(user, "pos") ? "/pos" : "/waiter");
+        }
+      });
+      playStaffAlert();
+    };
+    const onTableOrderCreated = (detail) => staffTableAlert("table_order_created", detail);
+    const onTableOrderUpdated = (detail) => staffTableAlert("table_order_updated", detail);
+    const onTableBillRequested = (detail) => staffTableAlert("table_bill_requested", detail);
+    const onTableMarkedAvailable = (detail) => staffTableAlert("table_marked_available", detail);
+    socket.on("table_order_created", onTableOrderCreated);
+    socket.on("table_order_updated", onTableOrderUpdated);
+    socket.on("table_bill_requested", onTableBillRequested);
+    socket.on("table_marked_available", onTableMarkedAvailable);
     return () => {
       socket.off("connect", markOnline);
       socket.off("disconnect", markOffline);
       socket.off("connect_error", markOffline);
+      socket.off("table_order_created", onTableOrderCreated);
+      socket.off("table_order_updated", onTableOrderUpdated);
+      socket.off("table_bill_requested", onTableBillRequested);
+      socket.off("table_marked_available", onTableMarkedAvailable);
       socket.disconnect();
       setSocketOnline(false);
     };
@@ -672,7 +743,7 @@ export function App() {
             <Route index element={<PermissionRoute permission="dashboard"><DashboardRoute /></PermissionRoute>} />
             <Route path="pos" element={<PermissionRoute permission="pos"><PosRoute /></PermissionRoute>} />
             <Route path="products" element={<PermissionRoute permission="products"><ProductsRoute /></PermissionRoute>} />
-            <Route path="deals" element={<PermissionRoute permission="deals"><DealsRoute /></PermissionRoute>} />
+            <Route path="deals" element={data?.settings?.website_deals_enabled === "false" ? <Navigate to="/" replace /> : <PermissionRoute permission="deals"><DealsRoute /></PermissionRoute>} />
             <Route path="inventory" element={<PermissionRoute permission="inventory"><InventoryRoute /></PermissionRoute>} />
             <Route path="cash" element={<PermissionRoute permission="cash"><CashRoute /></PermissionRoute>} />
             <Route path="sales" element={<PermissionRoute permission="sales"><SalesRoute /></PermissionRoute>} />
@@ -681,6 +752,7 @@ export function App() {
             <Route path="accounts" element={<PermissionRoute permission="accounts"><AccountsRoute /></PermissionRoute>} />
             <Route path="reports" element={<PermissionRoute permission="reports"><ReportsRoute /></PermissionRoute>} />
             <Route path="tables" element={<PermissionRoute permission="tables"><TablesRoute /></PermissionRoute>} />
+            <Route path="waiter" element={<PermissionRoute permission="waiter"><WaiterRoute /></PermissionRoute>} />
             <Route path="orders" element={<PermissionRoute permission="orders"><OrdersRoute /></PermissionRoute>} />
             <Route path="settings/*" element={<PermissionRoute permission="settings"><SettingsRoute /></PermissionRoute>} />
           </Route>

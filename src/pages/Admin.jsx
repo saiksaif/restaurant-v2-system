@@ -44,6 +44,7 @@ const settingsTabs = [
   { id: "discounts", label: "Discounts", group: "Menu Discount" },
   { id: "taxes", label: "Taxes & Receipt", group: "Taxes And Receipt" },
   { id: "users", label: "Users" },
+  { id: "roles", label: "Roles" },
   { id: "branches", label: "Branches" },
   { id: "audit", label: "Audit logs" },
 ];
@@ -53,7 +54,7 @@ const settingsValueKeys = {
   branding: ["restaurant_logo_url", "login_background_image_url", "favicon_url"],
   hours: ["restaurant_open_time", "restaurant_close_time"],
   delivery: ["restaurant_latitude", "restaurant_longitude", "delivery_radius_km", "delivery_max_duration_minutes", "delivery_fee_per_km", "delivery_minimum_fee", "route_api_url"],
-  website: ["online_orders_enabled", "website_deals_enabled", "online_order_timezone"],
+  website: ["online_orders_enabled", "website_deals_enabled", "stock_required", "online_order_timezone"],
   discounts: ["menu_wide_discount_enabled", "menu_wide_discount_percent", "menu_wide_discount_website_only"],
   taxes: ["tax_enabled", "cash_tax_percent", "card_tax_percent", "receipt_footer", "allow_negative_stock"],
 };
@@ -517,6 +518,9 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   const [usersPageSize, setUsersPageSize] = useState("20");
   const [auditPage, setAuditPage] = useState(1);
   const [auditPageSize, setAuditPageSize] = useState("20");
+  const [rolesState, setRolesState] = useState([]);
+  const [roleModal, setRoleModal] = useState(false);
+  const [roleForm, setRoleForm] = useState({ id: null, name: "", permissions: Object.fromEntries(PAGE_PERMISSIONS.map((permission) => [permission.key, { read: false, edit: false, delete: false }])) });
   const [branches, setBranches] = useState([]);
   const [branchSettings, setBranchSettings] = useState({});
   const [branchSettingsLoading, setBranchSettingsLoading] = useState(false);
@@ -570,7 +574,8 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     username: "",
     password: "",
     is_active: true,
-    permissions: emptyPermissionMap(),
+    role: "Cashier",
+    customPermissions: false,
     branch_ids: [],
     default_branch_id: "",
   };
@@ -581,7 +586,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
       navigate("/settings/restaurant", { replace: true });
       return;
     }
-    if (["users", "branches", "audit"].includes(routeTab) && !canManageUsers) {
+    if (["users", "roles", "branches", "audit"].includes(routeTab) && !canManageUsers) {
       navigate("/settings/restaurant", { replace: true });
     }
   }, [canManageUsers, location.pathname, navigate, routeTab]);
@@ -595,8 +600,9 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   }, [tab]);
 
   useEffect(() => {
-    if (tab !== "users" || !canManageUsers) return;
-    loadUsers();
+    if (!canManageUsers) return;
+    if (tab === "users") loadUsers();
+    else if (tab === "roles") loadRoles();
   }, [tab, canManageUsers, usersPage, usersPageSize]);
 
   useEffect(() => {
@@ -743,14 +749,22 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
     }
   }
 
+  async function loadRoles() {
+    try {
+      const result = await request("/api/roles", null, "GET", "roles:load");
+      setRolesState(result.roles || []);
+    } catch (err) {
+      flash(err.message, true);
+    }
+  }
+
   async function loadUsers() {
     try {
-      const result = await request(
-        `/api/list?resource=users&page=${usersPage}&page_size=${usersPageSize}`,
-        null,
-        "GET",
-        "users:load",
-      );
+      const [result, rolesResult] = await Promise.all([
+        request(`/api/list?resource=users&page=${usersPage}&page_size=${usersPageSize}`, null, "GET", "users:load"),
+        request("/api/roles", null, "GET", "roles:load"),
+      ]);
+      setRolesState(rolesResult.roles || []);
       setUsersState({
         users: result.rows || [],
         permissions: PAGE_PERMISSIONS.map((permission) => permission.key),
@@ -766,11 +780,59 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
   function openNewUser() {
     setUserForm({
       ...emptyUserForm,
-      permissions: emptyPermissionMap(),
+      role: rolesState.find((role) => role.name === "Cashier")?.name || rolesState[0]?.name || "",
       branch_ids: [],
       default_branch_id: "",
     });
     setUserModal("new");
+  }
+
+  function openNewRole() {
+    setRoleForm({ id: null, name: "", permissions: emptyPermissionMap() });
+    setRoleModal(true);
+  }
+
+  function openEditRole(role) {
+    setRoleForm({ id: role.id, name: role.name, permissions: role.permission_map || emptyPermissionMap() });
+    setRoleModal(true);
+  }
+
+  function toggleRolePermission(permission, action) {
+    setRoleForm((current) => {
+      const page = current.permissions[permission] || { read: false, edit: false, delete: false };
+      const nextPage = { ...page, [action]: !page[action] };
+      if (action !== "read" && nextPage[action]) nextPage.read = true;
+      if (action === "read" && !nextPage.read) {
+        nextPage.edit = false;
+        nextPage.delete = false;
+      }
+      return { ...current, permissions: { ...current.permissions, [permission]: nextPage } };
+    });
+  }
+
+  async function saveRole(event) {
+    event.preventDefault();
+    try {
+      const result = roleForm.id
+        ? await request("/api/roles/update", roleForm, "POST", `roles:update:${roleForm.id}`)
+        : await request("/api/roles", roleForm, "POST", "roles:create");
+      setRolesState(result.roles || []);
+      setRoleModal(false);
+      flash(roleForm.id ? "Role updated." : "Role created.");
+    } catch (err) {
+      flash(err.message, true);
+    }
+  }
+
+  async function deleteRole(role) {
+    if (!window.confirm(`Delete role ${role.name}?`)) return;
+    try {
+      const result = await request(`/api/roles/${role.id}`, null, "DELETE", `roles:delete:${role.id}`);
+      setRolesState(result.roles || []);
+      flash("Role deleted.");
+    } catch (err) {
+      flash(err.message, true);
+    }
   }
 
   function openNewBranch() {
@@ -823,35 +885,13 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
       username: row.username,
       password: "",
       is_active: Boolean(row.is_active),
-      permissions:
-        row.effective_permissions === "*"
-          ? "*"
-          : row.permission_map || emptyPermissionMap(),
+      role: row.role || "Cashier",
+      customPermissions: Boolean(row.permissions),
+      customPermissionMap: row.permission_map,
       branch_ids: (row.branch_ids || []).map(Number),
       default_branch_id: Number(row.branch_ids?.[0]) || "",
     });
     setUserModal("edit");
-  }
-
-  function togglePermission(permission, action) {
-    setUserForm((current) => {
-      if (current.permissions === "*") return current;
-      const page = current.permissions[permission] || {
-        read: false,
-        edit: false,
-        delete: false,
-      };
-      const nextPage = { ...page, [action]: !page[action] };
-      if (action !== "read" && nextPage[action]) nextPage.read = true;
-      if (action === "read" && !nextPage.read) {
-        nextPage.edit = false;
-        nextPage.delete = false;
-      }
-      return {
-        ...current,
-        permissions: { ...current.permissions, [permission]: nextPage },
-      };
-    });
   }
 
   async function deleteUser(row) {
@@ -897,7 +937,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
 
   async function saveUser(event) {
     event.preventDefault();
-    if (userForm.permissions !== "*" && !userForm.branch_ids?.length) {
+    if (userForm.role !== "Admin" && !userForm.branch_ids?.length) {
       flash("Assign at least one branch.", true);
       return;
     }
@@ -908,10 +948,10 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
         username: userForm.username,
         password: userForm.password,
         is_active: userForm.is_active,
-        permissions: userForm.permissions,
-        branch_ids: (userForm.branch_ids || []).map(Number),
+        role: userForm.role,
+        branch_ids: userForm.role === "Admin" ? [] : (userForm.branch_ids || []).map(Number),
         default_branch_id:
-          Number(userForm.default_branch_id || userForm.branch_ids?.[0]) ||
+          (userForm.role === "Admin" ? null : Number(userForm.default_branch_id || userForm.branch_ids?.[0])) ||
           null,
       };
       const result =
@@ -1151,6 +1191,10 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
           {tab === "users" ? (
             <button className="btn btn-primary btn-sm" onClick={openNewUser}>
               New user
+            </button>
+          ) : tab === "roles" ? (
+            <button className="btn btn-primary btn-sm" onClick={openNewRole}>
+              <IconPlus size={15} stroke={1.8} /> New role
             </button>
           ) : tab === "branches" ? (
             <button className="btn btn-primary btn-sm" onClick={openNewBranch}>
@@ -1406,13 +1450,45 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                 settingText(data.settings.receipt_footer, "Thank you!"),
               )}
               {settingItem(
-                "Allow negative stock",
+                "Allow negative stock adjustments",
                 yesNo(data.settings.allow_negative_stock, "Allowed", "Blocked"),
               )}
             </>,
           ) : null}
         </div>
-      )) : tab === "users" ? (
+      )) : tab === "roles" ? (
+        <section className="card border border-base-300 bg-base-100">
+          <div className="card-body">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="card-title text-base">Roles</h2>
+                <p className="mt-1 text-sm text-base-content/60">Create reusable page access profiles and assign them to users.</p>
+              </div>
+              <LoadingButton className="btn btn-outline btn-sm" loading={isActionPending?.("roles:load")} loadingText="Loading" onClick={loadRoles}>Refresh</LoadingButton>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="table table-zebra table-sm">
+                <thead><tr><th>Role</th><th>Page access</th><th></th></tr></thead>
+                <tbody>
+                  {rolesState.map((role) => (
+                    <tr key={role.id}>
+                      <td className="font-semibold">{role.name}</td>
+                      <td className="max-w-2xl truncate" title={permissionsLabel(role.permission_map)}>{permissionsLabel(role.permission_map)}</td>
+                      <td className="text-right">
+                        {role.name === "Admin" ? <span className="badge badge-outline">Protected</span> : <div className="join">
+                          <button className="btn btn-ghost btn-xs join-item" onClick={() => openEditRole(role)}>Edit</button>
+                          <LoadingButton className="btn btn-error btn-xs join-item" loading={isActionPending?.(`roles:delete:${role.id}`)} loadingText="Deleting" onClick={() => deleteRole(role)}>Delete</LoadingButton>
+                        </div>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!rolesState.length ? <p className="py-5 text-center text-sm text-base-content/55">No roles found.</p> : null}
+          </div>
+        </section>
+      ) : tab === "users" ? (
         <section className="card border border-base-300 bg-base-100">
           <div className="card-body">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1926,7 +2002,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   { value: "false", label: "No" },
                 ])}
                 <label className="label cursor-pointer justify-start gap-3 rounded-box border border-base-300 px-3">
-                  <span className="label-text">Show deals on website</span>
+                  <span className="label-text">Show deals in POS and on website</span>
                   <input
                     className="toggle toggle-primary"
                     type="checkbox"
@@ -1935,6 +2011,20 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                       setSettings({
                         ...settings,
                         website_deals_enabled: event.target.checked ? "true" : "false",
+                      })
+                    }
+                  />
+                </label>
+                <label className="label cursor-pointer justify-start gap-3 rounded-box border border-base-300 px-3">
+                  <span className="label-text">Require stock for POS and website</span>
+                  <input
+                    className="toggle toggle-primary"
+                    type="checkbox"
+                    checked={settings.stock_required !== "false"}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        stock_required: event.target.checked ? "true" : "false",
                       })
                     }
                   />
@@ -1984,7 +2074,7 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
                   { value: "true", label: "Yes" },
                   { value: "false", label: "No" },
                 ])}
-                {selectField("allow_negative_stock", "Allow negative stock", [
+                {selectField("allow_negative_stock", "Allow negative stock adjustments", [
                   { value: "false", label: "No" },
                   { value: "true", label: "Yes" },
                 ])}
@@ -2042,6 +2132,13 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
               />
             </label>
             <label className="form-control w-full md:col-span-2">
+              <span className="label-text">Role</span>
+              <select className="select select-bordered w-full" required value={userForm.role || ""} onChange={(event) => setUserForm({ ...userForm, role: event.target.value, customPermissions: false })}>
+                <option value="">Choose a role</option>
+                {rolesState.map((role) => <option key={role.id} value={role.name}>{role.name}</option>)}
+              </select>
+            </label>
+            <label className="form-control w-full md:col-span-2">
               <span className="label-text">
                 {userModal === "edit" ? "New password (optional)" : "Password"}
               </span>
@@ -2072,53 +2169,11 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
               </label>
             ) : null}
           </div>
-          <div className="rounded-box border border-base-300 p-3">
-            <h3 className="mb-2 text-sm font-semibold">Page access</h3>
-            {userForm.permissions === "*" ? (
-              <div className="alert py-2 text-sm">
-                Full admin access comes from the Admin role.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="table table-sm">
-                  <thead>
-                    <tr>
-                      <th>Page</th>
-                      {PERMISSION_ACTIONS.map((action) => (
-                        <th className="capitalize" key={action}>
-                          {action}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {PAGE_PERMISSIONS.map((permission) => (
-                      <tr key={permission.key}>
-                        <td>{permission.label}</td>
-                        {PERMISSION_ACTIONS.map((action) => (
-                          <td key={action}>
-                            <input
-                              className="checkbox checkbox-primary checkbox-sm"
-                              type="checkbox"
-                              checked={Boolean(
-                                userForm.permissions?.[permission.key]?.[
-                                  action
-                                ],
-                              )}
-                              onChange={() =>
-                                togglePermission(permission.key, action)
-                              }
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <div className="rounded-box border border-base-300 bg-base-200/40 p-3 text-sm">
+            <div className="font-semibold">Role access</div>
+            <div className="mt-1 text-base-content/60">{userForm.customPermissions ? `This user currently has custom access: ${permissionsLabel(userForm.customPermissionMap)}. Choose a different role to switch to role permissions.` : permissionsLabel(rolesState.find((role) => role.name === userForm.role)?.permission_map || "")}</div>
           </div>
-          {userForm.permissions !== "*" ? (
+          {userForm.role !== "Admin" ? (
             <div className="rounded-box border border-base-300 p-3">
               <h3 className="mb-2 text-sm font-semibold">Branch access</h3>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -2210,6 +2265,40 @@ export function Settings({ data, request, flash, setData, isActionPending }) {
             >
               Save user
             </LoadingButton>
+          </div>
+        </form>
+      </Modal>
+      <Modal
+        open={roleModal}
+        title={roleForm.id ? "Edit role" : "Create role"}
+        onClose={() => setRoleModal(false)}
+        size="max-w-3xl"
+      >
+        <form className="grid gap-4" onSubmit={saveRole}>
+          <label className="form-control">
+            <span className="label-text">Role name</span>
+            <input className="input input-bordered" required maxLength={40} value={roleForm.name} onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })} />
+          </label>
+          <div className="overflow-x-auto rounded-box border border-base-300">
+            <table className="table table-sm">
+              <thead><tr><th>Page</th>{PERMISSION_ACTIONS.map((action) => <th key={action} className="capitalize">{action}</th>)}</tr></thead>
+              <tbody>
+                {PAGE_PERMISSIONS.map((permission) => (
+                  <tr key={permission.key}>
+                    <td>{permission.label}</td>
+                    {PERMISSION_ACTIONS.map((action) => (
+                      <td key={action}>
+                        <input className="checkbox checkbox-primary checkbox-sm" type="checkbox" checked={Boolean(roleForm.permissions?.[permission.key]?.[action])} onChange={() => toggleRolePermission(permission.key, action)} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="modal-action">
+            <button className="btn btn-ghost" type="button" onClick={() => setRoleModal(false)}>Cancel</button>
+            <LoadingButton className="btn btn-primary" loading={isActionPending?.(roleForm.id ? `roles:update:${roleForm.id}` : "roles:create")} loadingText="Saving" type="submit">Save role</LoadingButton>
           </div>
         </form>
       </Modal>

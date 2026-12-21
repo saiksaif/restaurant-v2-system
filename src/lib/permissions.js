@@ -3,6 +3,7 @@ export const PAGE_PERMISSIONS = [
   { key: "pos", label: "Checkout", path: "/pos" },
   { key: "orders", label: "Online Orders", path: "/orders" },
   { key: "tables", label: "Tables", path: "/tables" },
+  { key: "waiter", label: "Waiter", path: "/waiter" },
   { key: "products", label: "Products", path: "/products" },
   { key: "deals", label: "Deals", path: "/deals" },
   { key: "inventory", label: "Inventory", path: "/inventory" },

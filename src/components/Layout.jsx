@@ -36,6 +36,7 @@ const nav = [
   { path: "/pos", permission: "pos", label: "Checkout", hint: "Sales", icon: IconShoppingCart, tone: "success", mobileHidden: true },
   { path: "/orders", permission: "orders", label: "Online Orders", hint: "Delivery", icon: IconClipboardList, tone: "info" },
   { path: "/tables", permission: "tables", label: "Tables", hint: "Dining", icon: IconBuildingStore, tone: "secondary" },
+  { path: "/waiter", permission: "waiter", label: "Waiter", hint: "Table orders", icon: IconReceipt, tone: "success" },
   { path: "/products", permission: "products", label: "Products", hint: "Catalog", icon: IconPackage, tone: "accent" },
   { path: "/deals", permission: "deals", label: "Deals", hint: "Bundles", icon: IconRosetteDiscount, tone: "warning" },
   { path: "/inventory", permission: "inventory", label: "Inventory", hint: "Stock", icon: IconAdjustments, tone: "primary" },
@@ -50,7 +51,7 @@ const nav = [
 
 const branchOnlyPaths = new Set([
   "/pos", "/products", "/deals", "/inventory", "/cash", "/sales",
-  "/returns", "/purchases", "/accounts", "/tables", "/orders", "/reports",
+  "/returns", "/purchases", "/accounts", "/tables", "/waiter", "/orders", "/reports",
 ]);
 
 const navToneClasses = {

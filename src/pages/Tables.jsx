@@ -74,6 +74,13 @@ export function TablesPage({ data, request, flash, setData, formatRs, isActionPe
     }
   }
 
+  async function clearServiceRequest(table, type) {
+    try {
+      setData(await request("/api/tables/service-request", { table_id: table.id, type }, "POST", `tables:clear-${type}:${table.id}`));
+      flash(type === "bill" ? "Bill request cleared." : "Assistance request cleared.");
+    } catch (err) { flash(err.message, true); }
+  }
+
   async function loadReceipt(order) {
     try {
       const saleId = order.open_sale_id || order.id;
@@ -100,10 +107,11 @@ export function TablesPage({ data, request, flash, setData, formatRs, isActionPe
     event.preventDefault();
     try {
       const saleId = checkoutOrder.open_sale_id || checkoutOrder.id;
+      const amountDue = Number(checkoutOrder.balance_amount || checkoutOrder.open_grand_total || checkoutOrder.grand_total || 0);
       const result = await request("/api/table-order/settle", {
         sale_id: saleId,
         method: checkoutMethod,
-        amount: cents(checkoutAmount)
+        amount: checkoutAmount.trim() ? cents(checkoutAmount) : amountDue
       }, "POST", `tables:settle:${saleId}`);
       setData(result);
       setReceipt({ text: result.receipt?.text || "", data: result.receiptData });
@@ -141,11 +149,12 @@ export function TablesPage({ data, request, flash, setData, formatRs, isActionPe
             <div className="text-lg font-semibold">{label}</div>
             <div className="text-xs text-base-content/55">{order.invoice_no}</div>
           </div>
-          <OccupiedTimer since={order.created_at} />
+          {Number(order.guest_left) ? <span className="badge badge-success">Table available · bill open</span> : <OccupiedTimer since={order.created_at} />}
         </div>
         <div className="mt-3 grid gap-1 text-sm">
           <div>{formatRs(order.balance_amount || order.grand_total)}</div>
           <div className="text-xs text-base-content/55">Open since {formatPakistanTime(order.created_at)}</div>
+          {order.items?.length ? <div className="mt-2 rounded-box bg-base-100/70 p-2 text-xs"><div className="mb-1 font-semibold">Ordered items</div>{order.items.map((item, index) => <div className="flex justify-between gap-2" key={`${item.id || item.product_id}-${index}`}><span>{item.quantity} × {item.product_name}</span><span>{formatRs(item.line_total)}</span></div>)}</div> : null}
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-1">
           <LoadingButton className="btn btn-outline btn-xs" loading={isActionPending?.(`tables:receipt:${order.open_sale_id || order.id}`)} loadingText="Loading" onClick={() => loadReceipt(order)}><IconReceipt size={14} stroke={1.8} />Receipt</LoadingButton>
@@ -158,14 +167,17 @@ export function TablesPage({ data, request, flash, setData, formatRs, isActionPe
 
   function tableCard(table) {
     const occupied = Boolean(table.open_sale_id);
+    const guestLeft = Number(table.guest_left) === 1;
     const manuallyUnavailable = table.status !== "available";
-    const stateClass = occupied
+    const stateClass = guestLeft
+      ? "border-success/50 bg-success/10"
+      : occupied
       ? "border-warning bg-warning/10"
       : manuallyUnavailable
         ? "border-error/50 bg-error/10"
         : "border-success/50 bg-success/10";
-    const badgeClass = occupied ? "badge-warning" : manuallyUnavailable ? "badge-error" : "badge-success";
-    const statusLabel = occupied ? "Unavailable" : manuallyUnavailable ? "Unavailable" : "Free";
+    const badgeClass = guestLeft ? "badge-success" : occupied ? "badge-warning" : manuallyUnavailable ? "badge-error" : "badge-success";
+    const statusLabel = guestLeft ? "Available · bill open" : occupied ? "Occupied" : manuallyUnavailable ? "Unavailable" : "Available";
     return (
       <div className={`grid min-h-44 rounded-box border p-4 shadow-sm ${stateClass}`} key={table.id}>
         <div className="flex items-start justify-between gap-3">
@@ -173,20 +185,23 @@ export function TablesPage({ data, request, flash, setData, formatRs, isActionPe
             <div className="text-lg font-semibold">{table.name}</div>
             <div className="text-xs text-base-content/55">{table.seats} seats</div>
           </div>
-          {occupied ? <OccupiedTimer since={table.occupied_since} /> : <span className={`badge ${badgeClass}`}>{statusLabel}</span>}
+          {occupied && !guestLeft ? <OccupiedTimer since={table.occupied_since} /> : <span className={`badge ${badgeClass}`}>{statusLabel}</span>}
         </div>
         <div className="mt-4 grid gap-1 text-sm">
           {occupied ? (
             <>
               <div className="font-medium">{table.open_invoice_no}</div>
               <div>{formatRs(table.open_grand_total)}</div>
-              <div className="text-xs text-base-content/55">Occupied since {formatPakistanTime(table.occupied_since)}</div>
+              <div className="text-xs text-base-content/55">{guestLeft ? "Guests have left; cashier checkout is still pending." : `Occupied since ${formatPakistanTime(table.occupied_since)}`}</div>
             </>
           ) : (
             <div className="text-base-content/65">{manuallyUnavailable ? "Blocked manually" : "Ready for dine-in"}</div>
           )}
         </div>
+        {(Number(table.help_requested) || Number(table.bill_requested)) ? <div className="mt-3 flex flex-wrap gap-2">{Number(table.help_requested) ? <span className="badge badge-error">Assistance requested</span> : null}{Number(table.bill_requested) ? <span className="badge badge-warning">Bill requested</span> : null}</div> : null}
         <div className="mt-4 flex flex-wrap justify-end gap-1 self-end">
+          {allowEdit && Number(table.help_requested) ? <button className="btn btn-error btn-xs" onClick={() => clearServiceRequest(table, "help")}>Clear assistance</button> : null}
+          {allowEdit && Number(table.bill_requested) ? <button className="btn btn-warning btn-xs" onClick={() => clearServiceRequest(table, "bill")}>Clear bill request</button> : null}
           {occupied ? <LoadingButton className="btn btn-outline btn-xs" loading={isActionPending?.(`tables:receipt:${table.open_sale_id || table.id}`)} loadingText="Loading" onClick={() => loadReceipt(table)}><IconReceipt size={14} stroke={1.8} />Receipt</LoadingButton> : null}
           {allowEdit && occupied ? <button className="btn btn-secondary btn-xs" onClick={() => editOrder(table)}><IconPencilPlus size={14} stroke={1.8} />Edit order</button> : null}
           {allowEdit && occupied ? <button className="btn btn-primary btn-xs" onClick={() => openCheckout(table)}><IconCash size={14} stroke={1.8} />Checkout</button> : null}
@@ -273,7 +288,7 @@ export function TablesPage({ data, request, flash, setData, formatRs, isActionPe
             <div className="text-base-content/60">{formatRs(checkoutOrder?.open_grand_total || checkoutOrder?.balance_amount || checkoutOrder?.grand_total)}</div>
           </div>
           <label className="form-control w-full"><span className="label-text">Payment method</span><select className="select select-bordered w-full" value={checkoutMethod} onChange={(event) => setCheckoutMethod(event.target.value)}><option value="cash">Cash</option><option value="card">Card</option><option value="customer_account">Account</option></select></label>
-          <label className="form-control w-full"><span className="label-text">Amount received</span><input className="input input-bordered w-full" type="text" inputMode="decimal" value={checkoutAmount} onChange={(event) => setCheckoutAmount(event.target.value)} /></label>
+          <label className="form-control w-full"><span className="label-text">Amount received</span><input className="input input-bordered w-full" type="text" inputMode="decimal" value={checkoutAmount} onChange={(event) => setCheckoutAmount(event.target.value)} /><span className="label-text-alt text-base-content/55">Leave blank to use the full bill amount. Less than the amount due is not accepted.</span></label>
           <div className="modal-action"><button className="btn btn-ghost" type="button" onClick={() => setCheckoutOrder(null)}>Cancel</button><LoadingButton className="btn btn-primary" loading={isActionPending?.(`tables:settle:${checkoutOrder?.open_sale_id || checkoutOrder?.id}`)} loadingText="Settling" type="submit">Checkout</LoadingButton></div>
         </form>
       </Modal>
